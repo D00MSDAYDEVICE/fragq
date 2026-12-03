@@ -28,6 +28,8 @@ from . import fragdex
 from . import slipgate
 from . import queuegen
 from . import live
+from . import info
+from . import updates
 
 bot_was_ready = False
 bot_ready = False

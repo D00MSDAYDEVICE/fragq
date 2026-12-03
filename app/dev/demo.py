@@ -30,6 +30,8 @@ os.environ.setdefault("DISCORD_CLIENT_ID", "100000000000000001")
 os.environ.setdefault("DISCORD_OWNER_ID", "200000000000000001")
 os.environ.setdefault("WEB_HOST", "127.0.0.1")
 os.environ.setdefault("LOG_LEVEL", "INFO")
+# The update check reads a version the demo serves itself (/dev/latest-version), not GitHub.
+os.environ.setdefault("UPDATE_CHECK_URL", "http://127.0.0.1:8000/dev/latest-version")
 
 loop = asyncio.new_event_loop()
 asyncio.set_event_loop(loop)
@@ -699,6 +701,27 @@ async def dev_channel_access(request):
 	return web.json_response(dict(ok=True))
 
 
+_latest_version = dict(text=None)  # None: the running version
+
+
+async def dev_latest_version(request):
+	""" GET: the "latest" version the update check sees. POST {"version": "9.9.9"} (or null) to change it. """
+	if request.method == "POST":
+		_latest_version["text"] = (await request.json()).get("version")
+		return web.json_response(dict(ok=True))
+	from core.config import __version__
+	return web.Response(text=_latest_version["text"] or __version__)
+
+
+async def dev_fragqinfo(request):
+	""" Run /fragqinfo: {"channel_id": ..., "user_id": ...}; the reply lands in the channel as a private message. """
+	from bot.context.slash import commands as slash
+	body = await request.json()
+	channel, user = _channel_and_user(body)
+	await slash._fragqinfo.callback(FakeInteraction(channel, user, "fragqinfo"))
+	return web.json_response(dict(ok=True))
+
+
 async def dev_press(request):
 	body = await request.json()
 	channel, user = _channel_and_user(body)
@@ -789,6 +812,8 @@ async def main():
 	app.router.add_post("/dev/voice", dev_voice)
 	app.router.add_post("/dev/bot-perms", dev_bot_perms)
 	app.router.add_post("/dev/channel-access", dev_channel_access)
+	app.router.add_post("/dev/fragqinfo", dev_fragqinfo)
+	app.router.add_route("*", "/dev/latest-version", dev_latest_version)
 	app.router.add_get("/dev/checkmatch-choices", dev_checkmatch_choices)
 	app.router.add_get("/dev/dms", dev_dms)
 	app.router.add_post("/dev/dm-press", dev_dm_press)

@@ -53,6 +53,13 @@ docker compose up -d
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | `CHAT`, `DEBUG`, `COMMANDS`, `INFO` or `ERRORS`, from most to least detail |
 
+## Update check
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `UPDATE_CHECK` | `true` | Every 4 hours, compare the version on GitHub with this one and turn the web panel's bell yellow when a newer one is out ([Update notifications](updating.md#update-notifications)). `false` turns it off. |
+| `UPDATE_CHECK_URL` | GitHub's `app/.version` on `main` | Where to read the latest version, for a fork: a plain-text file holding a version such as `1.7.0` |
+
 ## Set by docker-compose.yml
 
 These are set for you and normally left alone: `DATA_DIR=/data` (saved queue state, logs, the session

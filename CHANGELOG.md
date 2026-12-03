@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.1 (2026-12-03)
+
+### New
+
+- **`/fragqinfo`**: the FragQ version, uptime, latency and number of servers, this server's queue channels, queues
+  and matches in progress, whether FragQ is enabled in the channel, and links to the web panel, commands, docs and
+  GitHub. Works in any channel; only the member who asked sees the reply.
+- **Update notifications.** Every 4 hours FragQ compares its version with the one on GitHub's `main` branch.
+  When a newer one is out, a new **bell** next to **Log out** in the web panel (bot owner only) turns yellow;
+  it opens the new version, the update commands, links to what's new and how to update, and **Check now**.
+  The log also says so once. `UPDATE_CHECK=false` turns it off; `UPDATE_CHECK_URL` points it at a fork.
+
 ## 1.7.0 (2026-11-27)
 
 ### New

@@ -39,6 +39,19 @@ takes.
     `docker compose down -v` and `docker volume prune` (while FragQ is stopped) **delete the database**.
     A normal `docker compose down` is safe.
 
+## Update notifications
+
+FragQ checks for a new version every 4 hours, starting a minute after it starts. It reads the version
+number on the `main` branch of FragQ's GitHub repository: a single HTTPS request for a few bytes. Like any
+web request, it comes from your server's IP address, and its user agent says which FragQ version you run;
+nothing else is sent.
+
+When a newer version is out, the **bell** next to **Log out** in the web panel turns yellow, and the log says
+so once. Only the bot owner sees the bell. Press it to see the new version, the commands to update, and links
+to what's new and to this page. **Check now** checks right away.
+
+Set `UPDATE_CHECK=false` in `.env` to turn the check off ([Environment variables](env.md#update-check)).
+
 ## Slash commands after an update
 
 New or changed slash commands can take up to an hour to appear in Discord, unless

@@ -436,6 +436,8 @@
           h("span", { class: "live-dot " + (me.bot.ready ? "on" : "off") })),
         h("div", { class: "whoami", title: me.user.username || me.user.name },
           h("img", { src: me.user.avatar, alt: "" }), h("span", { class: "nm", text: me.user.name }), me.user.owner ? h("span", { class: "role", text: "owner" }) : null),
+        me.user.owner ? (dom.bell = h("button", { class: "icon-box bell", type: "button", title: "Notifications", "aria-label": "Notifications",
+          "aria-haspopup": "dialog", "aria-expanded": "false", onclick: openBell }, icon("bell"))) : null,
         h("button", { class: "icon-box", type: "button", title: "Log out", "aria-label": "Log out", onclick: logout }, icon("logout")),
         themeBtn));
     dom.rail = h("nav", { class: "rail", "aria-label": "Servers" });
@@ -444,6 +446,67 @@
     dom.shell = h("div", { class: "shell" }, dom.rail, dom.tree, dom.main);
     append(app, [top, dom.shell]);
     renderRail();
+    drawBell();
+    loadUpdates();
+  }
+
+  // ------------------------------------------------------------------ notifications bell (bot owner)
+  // The server checks GitHub for a new FragQ version every 4 hours; the page asks the server every 15 minutes.
+  var UPDATES_POLL = 15 * 60 * 1000;
+  function loadUpdates() {
+    if (!S.me || !S.me.user.owner) return;
+    if (!S.updatesTimer) S.updatesTimer = setInterval(loadUpdates, UPDATES_POLL);
+    api("GET", "/api/updates").then(function (u) { S.updates = u; drawBell(); }).catch(function () { /* keep the last state */ });
+  }
+
+  function drawBell() {
+    if (!dom.bell) return;
+    var u = S.updates, on = !!(u && u.available);
+    var label = on ? "Notifications: FragQ " + u.latest + " is available" : "Notifications";
+    dom.bell.classList.toggle("has-update", on);
+    dom.bell.title = label;
+    dom.bell.setAttribute("aria-label", label);
+  }
+
+  function openBell() {
+    if (dom.bell.getAttribute("aria-expanded") === "true") { closePop(); return; }
+    var box = h("div", { class: "bell-pop", role: "dialog", "aria-label": "Notifications" });
+    function draw() {
+      var u = S.updates;
+      clear(box);
+      append(box, h("div", { class: "bell-head", text: "Notifications" }));
+      if (!u) { append(box, h("p", { class: "bell-note", text: "Loading…" })); return; }
+      if (!u.enabled) {
+        append(box, h("p", { class: "bell-note", text: "Update checks are off (UPDATE_CHECK=false in .env)." }));
+        return;
+      }
+      if (u.available) {
+        var docs = (S.me.bot.docs || DOCS) + "administration/updating/";
+        append(box, h("div", { class: "bell-item update" }, icon("download"), h("div", { class: "bell-text" },
+          h("b", { text: "FragQ " + u.latest + " is available" }),
+          h("span", { text: "This server runs v" + u.current + ". Update on the server:" }),
+          h("pre", { class: "bell-cmd", text: "git pull\ndocker compose up -d --build" }),
+          h("div", { class: "bell-links" },
+            h("a", { href: u.changelog, target: "_blank", rel: "noopener noreferrer", text: "What's new" }),
+            h("a", { href: docs, target: "_blank", rel: "noopener noreferrer", text: "How to update" })))));
+      } else {
+        append(box, h("div", { class: "bell-item" }, icon("check"), h("div", { class: "bell-text" },
+          h("b", { text: u.latest ? "FragQ is up to date" : "No update check yet" }),
+          h("span", { text: u.latest ? "v" + u.current + " is the latest version." : "The first check runs a minute after the bot starts." }))));
+      }
+      var when = u.checked_at ? "Checked " + ago(u.checked_at) + " ago" : "Not checked yet";
+      if (u.error) when += ". The last check failed: " + u.error;
+      var btn = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: function () {
+        btn.disabled = true;
+        btn.textContent = "Checking…";
+        api("POST", "/api/updates/check").then(function (fresh) { S.updates = fresh; drawBell(); draw(); })
+          .catch(function (e) { toast(e.message, "error"); draw(); });
+      } }, "Check now");
+      append(box, h("div", { class: "bell-foot" }, h("span", { class: "bell-when" + (u.error ? " err" : ""), text: when }), btn));
+    }
+    draw();
+    popover(dom.bell, box, { alignRight: true, cls: "bell-popover" });
+    api("GET", "/api/updates").then(function (u) { S.updates = u; drawBell(); if (box.isConnected) draw(); }).catch(function () { /* keep */ });
   }
 
   function toggleTree(open) {

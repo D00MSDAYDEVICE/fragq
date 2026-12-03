@@ -108,6 +108,12 @@ The queue panel's **Pause queue** button has no chat command; see
 
 Everything in the Configuration table can also be done in the [web panel](../web-panel/overview.md).
 
+## About the bot
+
+| Chat | Slash | Who | What it does |
+|---|---|---|---|
+| | `/fragqinfo` | everyone | **FragQ** The FragQ version, uptime, latency and number of servers; this server's queue channels, queues and matches in progress; whether FragQ is enabled in this channel; and links to the web panel, the commands, the docs and GitHub. Works in any channel, and only you see the reply |
+
 !!! tip "Slash commands not showing?"
     Global slash commands can take up to an hour to appear after the bot starts for the first time or
     after an update. Set `DISCORD_SLASH_SERVERS` to your server id to register them there instantly; see

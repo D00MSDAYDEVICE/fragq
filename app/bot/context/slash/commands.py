@@ -535,6 +535,14 @@ async def _checkmatch(
 _checkmatch.on_autocomplete("match")(autocomplete.live_matches)
 
 
+@dc.slash_command(name='fragqinfo', description='FragQ version and basic info about this bot.', **guild_kwargs)
+async def _fragqinfo(interaction: Interaction):
+	# Answered in any channel (not only queue channels), so it doesn't go through run_slash.
+	where = f"{interaction.guild.name} | #{getattr(interaction.channel, 'name', '?')}" if interaction.guild else "DM"
+	log.command(f"{where} | {interaction.user.name}: /fragqinfo")
+	await interaction.response.send_message(embed=bot.info.embed(interaction.guild, interaction.channel_id), ephemeral=True)
+
+
 @dc.slash_command(name='matches', description='Show active matches on the channel.', **guild_kwargs)
 async def _matches(
 		interaction: Interaction

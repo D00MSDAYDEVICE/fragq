@@ -584,6 +584,18 @@ async def api_steam_unlink(request):
 	return web.json_response(dict(ok=True))
 
 
+async def api_updates(request):
+	if not is_owner(user_id(request)):
+		return jerror(403, "Only the bot owner sees update checks.")
+	return web.json_response(bot.updates.info())
+
+
+async def api_updates_check(request):
+	if not is_owner(user_id(request)):
+		return jerror(403, "Only the bot owner sees update checks.")
+	return web.json_response(await bot.updates.check_now())
+
+
 async def api_status(request):
 	uid = user_id(request)
 	if not is_owner(uid):
@@ -1673,6 +1685,8 @@ def make_app():
 	r.add_post("/api/logout", api_logout)
 	r.add_get("/api/schema", api_schema)
 	r.add_get("/api/status", api_status)
+	r.add_get("/api/updates", api_updates)
+	r.add_post("/api/updates/check", api_updates_check)
 	r.add_get("/settings", index)
 	r.add_get("/api/settings", api_settings)
 	r.add_put("/api/settings", api_settings_save)

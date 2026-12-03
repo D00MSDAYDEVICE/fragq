@@ -74,6 +74,9 @@ cfg = SimpleNamespace(
 	DB_URI=_db_uri(),
 	LOG_LEVEL=str(_env('LOG_LEVEL', 'LOG_LEVEL', 'INFO')).upper(),
 	COMMANDS_URL=_env('COMMANDS_URL', 'COMMANDS_URL', 'https://d00msdaydevice.github.io/fragq/reference/commands/'),
+	# Every 4 hours, compare the version on GitHub's main branch with this one (bot/updates.py).
+	UPDATE_CHECK=_bool(_env('UPDATE_CHECK', None, True)),
+	UPDATE_CHECK_URL=_env('UPDATE_CHECK_URL', None, 'https://raw.githubusercontent.com/D00MSDAYDEVICE/fragq/main/app/.version'),
 	HELP=_env('BOT_HELP', 'HELP', "\n".join(filter(None, (
 		"FragQ is a discord bot for pickup games organisation.",
 		f"Web interface: <{PUBLIC_URL}>." if PUBLIC_URL else None

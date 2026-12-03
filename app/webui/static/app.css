@@ -164,6 +164,24 @@ button { font: inherit; }
 .icon-box { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; padding: 0;
             border: 1px solid var(--border-2); background: transparent; color: var(--muted); cursor: pointer; }
 .icon-box:hover { color: var(--text); border-color: var(--faint); }
+.icon-box.bell.has-update { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); background: var(--warn-soft); }
+.pop.bell-popover { width: 340px; min-width: 0; max-width: calc(100vw - 32px); padding: 0; }
+.bell-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); font: 600 11px/1 var(--display);
+             letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.bell-item { display: flex; gap: 10px; padding: 12px 14px; color: var(--ok); }
+.bell-item.update { color: var(--warn); }
+.bell-item > svg { flex: none; margin-top: 1px; }
+.bell-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; color: var(--muted); font-size: 13px; }
+.bell-text b { color: var(--text); font-weight: 600; }
+.bell-cmd { display: block; padding: 7px 9px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border);
+            margin: 2px 0 0; font: 12.5px/1.5 var(--mono); color: var(--text); white-space: pre; overflow-x: auto; user-select: all; }
+.bell-links { display: flex; gap: 14px; }
+.bell-links a { color: var(--link); }
+.bell-note { margin: 0; padding: 12px 14px; color: var(--muted); font-size: 13px; }
+.bell-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 12px;
+             border-top: 1px solid var(--border); }
+.bell-when { color: var(--faint); font-size: 12px; }
+.bell-when.err { color: var(--danger); }
 .theme-switch { position: relative; width: 56px; height: 30px; border-radius: 15px; padding: 0; cursor: pointer; flex: none;
                 border: 1px solid var(--border-2); background: var(--panel-2); color: var(--muted); }
 .theme-switch .i { position: absolute; left: 8px; top: 7px; width: 14px; height: 14px; }

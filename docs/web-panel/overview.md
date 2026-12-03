@@ -100,6 +100,9 @@ rename it in its settings. Deleting a queue keeps its match history.
 The bot owner gets a **Bot status** page: uptime, Discord latency, the number of servers, channels,
 queues and active matches, and the recent log.
 
+The owner also gets a **bell** next to **Log out**. It turns yellow when a new FragQ version is out; see
+[Update notifications](../administration/updating.md#update-notifications).
+
 ![The Bot status page](../assets/screenshots/status.png){ .shot loading=lazy }
 
 ## Light and dark theme

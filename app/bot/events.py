@@ -28,7 +28,7 @@ async def on_think(frame_time):
 	# Each on its own: one failing (say, a channel the bot lost access to) mustn't skip the others.
 	for name, job in (
 		("series", bot.series.think), ("expire", bot.expire.think), ("noadds", bot.noadds.think),
-		("stats jobs", bot.stats.jobs.think), ("auto ready", bot.expire_auto_ready),
+		("stats jobs", bot.stats.jobs.think), ("auto ready", bot.expire_auto_ready), ("update check", bot.updates.think),
 	):
 		try:
 			await job(frame_time)
