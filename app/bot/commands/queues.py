@@ -1,6 +1,6 @@
 __all__ = [
 	'add', 'remove', 'who', 'add_player', 'remove_player', 'promote', 'start', 'split',
-	'reset', 'subscribe', 'server', 'maps', 'end_series'
+	'reset', 'subscribe', 'server', 'maps', 'end_series', 'role'
 ]
 
 import time
@@ -10,11 +10,26 @@ from core.utils import error_embed, join_and, find, seconds_to_str, get_nick
 import bot
 
 
-async def add(ctx, queues: str = None):
+def _is_queue_word(qc, word):
+	return any(word == q.name.lower() or word in (a["alias"].lower() for a in q.cfg.aliases) for q in qc.queues)
+
+
+def split_role(qc, queues: str = None):
+	"""
+	'!add ctf sniper': a word that is one of the channel's player roles (Roles tab) and not a queue name or alias is
+	the role. Returns (queue words, role or None).
+	"""
+	targets = queues.lower().split() if queues else []
+	roles = [w for w in targets if not _is_queue_word(qc, w) and any(q.find_role(w) for q in qc.queues)]
+	return [w for w in targets if w not in roles], (roles[-1] if roles else None)
+
+
+async def add(ctx, queues: str = None, role: str = None):
 	""" add author to channel queues """
 	phrase = await ctx.qc.check_allowed_to_add(ctx, ctx.author)
 
-	targets = queues.lower().split(" ") if queues else []
+	targets, typed_role = split_role(ctx.qc, queues)
+	role = (role or "").strip() or typed_role
 	# select the only one queue on the channel
 	if not len(targets) and len(ctx.qc.queues) == 1:
 		t_queues = ctx.qc.queues
@@ -60,15 +75,34 @@ async def add(ctx, queues: str = None):
 			await bot.steam.prompt(ctx, need_link)
 			return
 
+	# The role they asked for, in each queue that has it (role_errors: why it wasn't set)
+	role_errors = []
+	if role and not any(q.find_role(role) for q in t_queues):
+		role_errors.append(ctx.qc.gt("{queues} has no role called {role}, joined without one.").format(
+			queues=join_and([f"**{q.name}**" for q in t_queues]), role=f"`{role}`"))
+	q_roles = {}
+	for q in t_queues:
+		if role and (r := q.find_role(role)):
+			if q.role_full(r, ctx.author):
+				role_errors.append(ctx.qc.gt("**{role}** is full in **{queue}** ({n}/{n}), joined without a role.").format(
+					role=r['name'], queue=q.name, n=q.role_limit(r)))
+			else:
+				q_roles[q] = r['name']
+
 	qr = dict()  # get queue responses
 	for q in t_queues:
-		qr[q] = await q.add_member(ctx, ctx.author)
+		qr[q] = await q.add_member(ctx, ctx.author, role=q_roles.get(q))
 		if qr[q] == bot.Qr.QueueStarted:
 			await ctx.notice(ctx.qc.topic)
 			return
+		if qr[q] == bot.Qr.Duplicate and q in q_roles:   # already in: '!add ctf sniper' changes their role
+			q.set_role(ctx.author, q_roles[q])
+			qr[q] = bot.Qr.Success
 
 	if paused_text:
 		await ctx.error(paused_text)
+	for text in role_errors:
+		await ctx.error(text)
 	for text in refused.values():
 		await ctx.error(text)
 
@@ -85,24 +119,77 @@ async def add(ctx, queues: str = None):
 		if phrase:
 			await ctx.reply(phrase)
 		await ctx.notice(ctx.qc.topic)
+		# Queues with roles they joined without picking one: offer the roles
+		for q in [q for q, r in qr.items() if r == bot.Qr.Success and q.role_list() and not q.role_of(ctx.author)]:
+			await bot.panel.offer_roles(ctx, q)
 	elif not need_link:  # have to give some response for slash commands
 		await ctx.ignore(content=ctx.qc.topic, embed=error_embed(ctx.qc.gt("Action had no effect."), title=None))
 	if need_link:
 		await bot.steam.prompt(ctx, need_link)
 
 
-async def remove(ctx, queues: str = None):
-	""" add author from channel queues """
-	targets = queues.lower().split(" ") if queues else []
+async def role(ctx, role: str = None):
+	"""
+	Pick a player role (the queue's Roles tab) in the queues you're in: '!role sniper', '!role none' to drop it.
+	Without a name, list the roles.
+	"""
+	role = (role or "").strip()
+	with_roles = [q for q in ctx.qc.queues if q.role_list()]
+	if not with_roles:
+		raise bot.Exc.NotFoundError(ctx.qc.gt("No queue on this channel has roles."))
 
-	if not len(targets):
-		t_queues = [q for q in ctx.qc.queues if q.is_added(ctx.author)]
-	else:
-		t_queues = [
-			q for q in ctx.qc.queues if
-			any((t == q.name.lower() or t in (a["alias"].lower() for a in q.cfg.aliases) for t in targets)) and
-			q.is_added(ctx.author)
-		]
+	if not role:
+		lines = []
+		for q in with_roles:
+			mine = q.role_of(ctx.author)
+			lines.append(f"> **{q.name}** | {q.roles_text()}" + (" | " + ctx.qc.gt("yours: **{role}**").format(role=mine) if mine else ""))
+		lines.append(ctx.qc.gt("Pick one with {cmd}.").format(cmd=f"`{ctx.qc.cfg.prefix}role <role>`"))
+		await ctx.reply("\n".join(lines))
+		return
+
+	mine = [q for q in with_roles if q.is_added(ctx.author)]
+	if not mine:
+		raise bot.Exc.ValueError(ctx.qc.gt("Join a queue first, then pick your role."))
+
+	if role.lower() == "none":
+		for q in mine:
+			q.set_role(ctx.author, None)
+		await ctx.reply(ctx.qc.gt("You have no role in {queues} now.").format(queues=join_and([f"**{q.name}**" for q in mine])))
+		return
+
+	having = [q for q in mine if q.find_role(role)]
+	if not having:
+		raise bot.Exc.NotFoundError(ctx.qc.gt("{queues} has no role called {role}.").format(
+			queues=join_and([f"**{q.name}**" for q in mine]), role=f"`{role}`"))
+	done, errors = [], []
+	for q in having:
+		try:
+			r = q.set_role(ctx.author, role)
+			done.append(q)
+		except bot.Exc.ValueError as e:
+			errors.append(str(e))
+	for text in errors:
+		await ctx.error(text)
+	if done:
+		r = done[0].find_role(role)
+		await ctx.reply(ctx.qc.gt("Your role in {queues} is now **{role}**.").format(
+			queues=join_and([f"**{q.name}**" for q in done]), role=bot.PickupQueue.role_label(r)))
+
+
+def _targeted(q, targets):
+	""" No targets means every queue; otherwise a queue named by its name or an alias. """
+	return not targets or any(t == q.name.lower() or t in (a["alias"].lower() for a in q.cfg.aliases) for t in targets)
+
+
+async def remove(ctx, queues: str = None, mod=None):
+	"""
+	Remove ctx.author from the channel's queues. A full queue moves its players into the match's check-in,
+	out of the queue, so a player there drops out of the check-in instead (as !notready), and a player in a
+	match past the check-in is told how to get a substitute. mod: the moderator removing ctx.author
+	(/queue remove_player), who takes the player out of a check-in whatever its settings.
+	"""
+	targets = queues.lower().split(" ") if queues else []
+	t_queues = [q for q in ctx.qc.queues if _targeted(q, targets) and q.is_added(ctx.author)]
 
 	if len(t_queues):
 		for q in t_queues:
@@ -112,6 +199,27 @@ async def remove(ctx, queues: str = None):
 			bot.expire.cancel(ctx.qc, ctx.author)
 
 		await ctx.notice(ctx.qc.topic)
+		return
+
+	match = next((
+		m for m in bot.active_matches if m.qc is ctx.qc and ctx.author in m.players and _targeted(m.queue, targets)
+	), None)
+	if mod is not None and match is not None and match.state == match.CHECK_IN:
+		await match.check_in.abort_member(ctx, ctx.author, by=mod)
+	elif mod is not None and match is not None:
+		raise bot.Exc.NotFoundError(ctx.qc.gt(
+			"{player} is in match #{id} of **{queue}**, not in a queue. Swap them out with {cmd}."
+		).format(player=f"<@{ctx.author.id}>", id=match.id, queue=match.queue.name, cmd="`/match sub_player`"))
+	elif match is not None and match.state == match.CHECK_IN:
+		marking = not match.check_in.discard_immediately   # otherwise the check-in is called off, which says so itself
+		await match.check_in.set_ready(ctx, ctx.author, False)
+		if marking:
+			await ctx.success(ctx.qc.gt("You're marked as not ready in the check-in of **{queue}**.").format(
+				queue=match.queue.name))
+	elif match is not None:
+		raise bot.Exc.NotFoundError(ctx.qc.gt(
+			"You're in match #{id} of **{queue}**, not in a queue. To leave it, ask for a substitute with {cmd}."
+		).format(id=match.id, queue=match.queue.name, cmd=f"`{ctx.qc.cfg.prefix}subme`"))
 	else:
 		await ctx.ignore(content=ctx.qc.topic, embed=error_embed(ctx.qc.gt("Action had no effect."), title=None))
 
@@ -160,8 +268,8 @@ async def remove_player(ctx, player: Member, queues: str = None):
 
 	if (p := await ctx.get_member(player)) is None:
 		raise bot.Exc.SyntaxError(ctx.qc.gt("Specified user not found."))
-	ctx.author = p
-	await remove(ctx, queues=queues)
+	mod, ctx.author = ctx.author, p
+	await remove(ctx, queues=queues, mod=mod)
 
 
 async def promote(ctx, queue: str = None):

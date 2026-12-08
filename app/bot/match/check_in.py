@@ -81,7 +81,8 @@ class CheckIn:
 			await self.m.queue.revert(
 				ctx,
 				list(self.discarded_players),
-				[m for m in self.m.players if m not in self.discarded_players]
+				[m for m in self.m.players if m not in self.discarded_players],
+				roles=self.m.cfg['player_roles']
 			)
 			return
 
@@ -156,16 +157,18 @@ class CheckIn:
 		self.discarded_players.add(member)
 		await self.refresh(ctx)
 
-	async def abort_member(self, ctx, member):
+	async def abort_member(self, ctx, member, by=None):
+		""" Take member out of the check-in and put the others back in the queue. by: the moderator who did it. """
 		bot.waiting_reactions.pop(self.message.id)
 		await self.message.delete()
 		await ctx.notice("\n".join((
-			self.m.gt("{member} has aborted the check-in.").format(member=f"<@{member.id}>"),
+			self.m.gt("{member} was removed from the check-in by {mod}.").format(member=f"<@{member.id}>", mod=f"<@{by.id}>")
+			if by is not None else self.m.gt("{member} has aborted the check-in.").format(member=f"<@{member.id}>"),
 			self.m.gt("Reverting {queue} to the gathering stage...").format(queue=f"**{self.m.queue.name}**")
 		)))
 
 		bot.active_matches.remove(self.m)
-		await self.m.queue.revert(ctx, [member], [m for m in self.m.players if m != member])
+		await self.m.queue.revert(ctx, [member], [m for m in self.m.players if m != member], roles=self.m.cfg['player_roles'])
 
 	async def abort_timeout(self, ctx):
 		not_ready = [m for m in self.m.players if m not in self.ready_players]
@@ -183,4 +186,4 @@ class CheckIn:
 			self.m.gt("Reverting {queue} to the gathering stage...").format(queue=f"**{self.m.queue.name}**")
 		)))
 
-		await self.m.queue.revert(ctx, not_ready, list(self.ready_players))
+		await self.m.queue.revert(ctx, not_ready, list(self.ready_players), roles=self.m.cfg['player_roles'])

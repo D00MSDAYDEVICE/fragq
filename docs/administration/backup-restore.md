@@ -66,7 +66,8 @@ ratings again in the same database. Restoring the same file twice gives the same
 | **The database** | volume `fragq_db_data` | Channel and queue configs, ratings, match history, Steam links, web panel access, bot settings. **This is what matters.** A [settings backup](#settings-backup) covers the configuration part. |
 | `.env` | the FragQ folder | Your settings and secrets |
 | `certs/` | the FragQ folder | Only with `TLS_MODE=custom` |
-| Bot data | volume `fragq_fragq_data` | Saved queue and match state, logs, the session key, the avatar cache. Nice to have; all of it rebuilds itself. |
+| Bot data | volume `fragq_fragq_data` | Saved queue and match state, the session key, the avatar cache. Nice to have; all of it rebuilds itself. |
+| `logs/` | the FragQ folder (`LOG_DIR`) | The log: `fragq.log` and at most two older files. Only if you want to keep them. |
 | Certificates | volume `fragq_caddy_data` | Caddy requests new ones if lost |
 
 ## Back up the database

@@ -427,6 +427,8 @@ label.lbl { display: block; margin-bottom: 6px; font: 600 11px/1.3 var(--display
             background: none; color: var(--text); cursor: pointer; text-align: left; font-size: 13.5px; }
 .pop-item:hover, .pop-item.hl { background: var(--panel-2); }
 .pop-item.sel { color: var(--accent-text); }
+.pop-item.dis { opacity: .45; cursor: not-allowed; }
+.pop-item.dis:hover { background: none; }
 .pop-item .meta { margin-left: auto; color: var(--faint); font: 500 11px var(--mono); }
 .pop-item.urgent { color: var(--danger); }
 .pop-item .i { color: var(--muted); }
@@ -507,6 +509,7 @@ label.lbl { display: block; margin-bottom: 6px; font: 600 11px/1.3 var(--display
 .vtable { width: 100%; max-width: 720px; border: 1px solid var(--border-2); border-radius: 9px; overflow: hidden; border-collapse: separate; border-spacing: 0; }
 .vtable th { text-align: left; padding: 10px 12px; background: var(--panel-2); font: 600 10.5px/1 var(--display);
              letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border-2); }
+@media (max-width: 640px) { .vtable th { padding: 10px 8px; letter-spacing: .06em; } }  /* long column names fit on phones */
 .vtable td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .vtable tr:last-child td { border-bottom: 0; }
 .vtable td.idx { width: 34px; text-align: center; color: var(--faint); font: 500 11px var(--mono); }
@@ -519,6 +522,7 @@ label.lbl { display: block; margin-bottom: 6px; font: 600 11px/1.3 var(--display
 .vtable tr.drag-over td { box-shadow: inset 0 2px 0 var(--accent); }
 .vtable .grip { cursor: grab; color: var(--faint); }
 .vt-foot { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.vt-note { flex: 1 1 260px; margin: 0 0 0 4px; color: var(--muted); font-size: 11.5px; line-height: 1.45; white-space: pre-line; max-width: 600px; }
 .vt-empty { padding: 16px; text-align: center; color: var(--faint); font-size: 13px; }
 
 /* save bar */
@@ -549,6 +553,7 @@ label.lbl { display: block; margin-bottom: 6px; font: 600 11px/1.3 var(--display
 .person { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px 0 3px; border-radius: 13px;
           background: var(--panel-2); border: 1px solid var(--border); font-size: 12.5px; }
 .person img { width: 20px; height: 20px; border-radius: 50%; }
+.person .prole { font-size: 11px; color: var(--muted); padding-left: 6px; border-left: 1px solid var(--border); }
 .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
 .team { padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); }
 .team b { display: block; font: 600 12px var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }

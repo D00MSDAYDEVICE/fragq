@@ -2,6 +2,8 @@
 certs/*.pem
 backups/*
 !backups/.gitkeep
+logs/*
+!logs/.gitkeep
 __pycache__/
 *.pyc
 .pytest_cache/

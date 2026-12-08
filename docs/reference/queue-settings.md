@@ -70,6 +70,15 @@ Other names for this queue, you can also group queues by giving them a same alia
 **Maps** (`maps`) is a table with the columns `name`.
 List of maps to choose from.
 
+## Roles
+
+| Setting | Variable | Type | Default | Description |
+|---|---|---|---|---|
+| Player roles | `player_roles` | table | empty | Players can optionally select an in-game player role when joining a queue, (Offense, Defense, etc). These are not Discord roles. After joining, FragQ privately prompts players to choose a role. This can also be specified with "!add ctf sniper" or changed later using !role.<br>"Max Duplicate Roles" sets the maximum number of players assigned to each role on a single team. Random team generation distributes roles as evenly as possible. During a draft, captains can see each player's selected role.<br>Supports up to 10 configurable roles. |
+
+**Player roles** (`player_roles`) is a table with the columns `name` (Role), `emoji` (Emoji), `per_team` (Max Duplicate Roles).
+Players can optionally select an in-game player role when joining a queue, (Offense, Defense, etc). These are not Discord roles. After joining, FragQ privately prompts players to choose a role. This can also be specified with "!add ctf sniper" or changed later using !role. "Max Duplicate Roles" sets the maximum number of players assigned to each role on a single team. Random team generation distributes roles as evenly as possible. During a draft, captains can see each player's selected role. Supports up to 10 configurable roles.
+
 ## Voice
 
 | Setting | Variable | Type | Default | Description |

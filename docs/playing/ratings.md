@@ -21,7 +21,10 @@ bonuses, win and loss streak boosts, and weekly decay for inactive players.
 ## Ranks
 
 The **Rating ranks** table (`ranks`) turns ratings into ranks such as `〈C〉` or `〈★〉`. Each rank can
-have a Discord role, which FragQ gives to players automatically. With **Set ratings to nicks**
+have a Discord role (**Role Granted if Reached**). FragQ gives it to players who reach the rank, after each rated
+match, and removes it when they drop to another rank. It works one way only: giving a member the role by hand
+doesn't change their rating, and FragQ replaces it at their next match. The bot needs **Manage Roles**, and its
+own role must be above the rank roles in the server's role list. With **Set ratings to nicks**
 (`rating_nicks`) FragQ adds the rating to members' nicknames; that needs the **Manage Nicknames**
 permission. Players can change their nickname with `/nick` and keep the prefix.
 

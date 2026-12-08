@@ -8,7 +8,7 @@ docker compose version *> $null
 if ($LASTEXITCODE -ne 0) { Write-Host "The Docker Compose plugin (docker compose) is required."; exit 1 }
 
 function Start-Stack {
-    New-Item -ItemType Directory -Force certs, backups | Out-Null
+    New-Item -ItemType Directory -Force certs, backups, logs | Out-Null
     docker compose up -d --build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

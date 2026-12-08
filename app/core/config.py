@@ -73,6 +73,9 @@ cfg = SimpleNamespace(
 
 	DB_URI=_db_uri(),
 	LOG_LEVEL=str(_env('LOG_LEVEL', 'LOG_LEVEL', 'INFO')).upper(),
+	# Folder for the log files. Docker compose maps the host folder named by LOG_DIR in .env to /logs and
+	# sets LOG_DIR=/logs inside the container. Empty: a logs folder in DATA_DIR.
+	LOG_DIR=_env('LOG_DIR', None, ''),
 	COMMANDS_URL=_env('COMMANDS_URL', 'COMMANDS_URL', 'https://d00msdaydevice.github.io/fragq/reference/commands/'),
 	# Every 4 hours, compare the version on GitHub's main branch with this one (bot/updates.py).
 	UPDATE_CHECK=_bool(_env('UPDATE_CHECK', None, True)),

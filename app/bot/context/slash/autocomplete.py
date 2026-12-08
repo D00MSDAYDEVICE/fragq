@@ -13,6 +13,18 @@ async def queues(interaction: Interaction, queue: str) -> List[str]:
 		return []
 
 
+async def player_roles(interaction: Interaction, role: str) -> List[str]:
+	""" The channel's player roles (queues' Roles tab), and none. """
+	if (qc := bot.queue_channels.get(interaction.channel_id)) is None:
+		return []
+	names = []
+	for q in qc.queues:
+		for r in q.role_list():
+			if r['name'] not in names:
+				names.append(r['name'])
+	return [n for n in names + ["none"] if n.lower().startswith((role or "").lower())][:25]
+
+
 async def live_matches(interaction: Interaction, match: str) -> List[str]:
 	""" /checkmatch: the channel's queues and matches, and the server's running QueueGen events. """
 	if (qc := bot.queue_channels.get(interaction.channel_id)) is None:

@@ -90,6 +90,17 @@ have:
 
 Server admins and the bot owner have no such limits.
 
+## Discord roles in settings
+
+FragQ gives some of the roles chosen in settings to members: rank roles (**Role Granted if Reached**) to players
+who reach a rating, and promotion roles to anyone who types `!subscribe`. So that settings can't be used to get a
+role you couldn't hand out in Discord yourself, a role can only be newly chosen if it isn't higher than your own
+highest Discord role. Higher roles are greyed out in the web panel, and the server refuses them, also in imported
+configs and with `!set_channel_cfg`, `!set_queue_cfg`, `/channel set` and `/queue set`. A higher role that's
+already set (by an admin, say) can stay when you save other changes.
+
+The bot owner, the server owner and members with Discord's *Administrator* permission can choose any role.
+
 ## Where grants are stored
 
 In the database table `fragq_web_access`, so they survive restarts and updates and are part of a

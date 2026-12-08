@@ -69,9 +69,10 @@ Durations are written like `1h 30m`, `45m` or `00:15:00`. Roles and channels are
 | Leaderboard last match limit | `lb_last_match_limit` | duration | not set | Hide players from the leaderboard that hasn't played a single match for specified duration. |
 | Set ratings to nicks | `rating_nicks` | on / off | `off` | Add [rating] prefix to guild members nicknames. |
 | Ranks are emojis | `emoji_ranks` | on / off | `off` | Display rank strings like emojis. |
-| Rating ranks | `ranks` | table | 8 rows |  |
+| Rating ranks | `ranks` | table | 8 rows | Ranks shown with players' ratings. A rank's role is given by the bot to players who reach the rank and removed when they drop out of it; the bot's own role must be above these roles. You can only choose roles up to your own highest Discord role. |
 
-**Rating ranks** (`ranks`) is a table with the columns `rank`, `rating`, `role`.
+**Rating ranks** (`ranks`) is a table with the columns `rank`, `rating`, `role` (Role Granted if Reached).
+Ranks shown with players' ratings. A rank's role is given by the bot to players who reach the rank and removed when they drop out of it; the bot's own role must be above these roles. You can only choose roles up to your own highest Discord role.
 
 | rank | rating | role |
 |---|---|---|

@@ -67,6 +67,8 @@ def var_schema(v: Variable) -> dict:
 	elif kind == 'table':
 		d['columns'] = [var_schema(c) for c in v.variables.values()]
 		d['blank'] = {k: _plain(c, val) for k, val in (v.blank or {}).items() for c in [v.variables[k]]}
+		d['add_label'] = v.add_label
+		d['note'] = v.note
 	return d
 
 
@@ -160,8 +162,11 @@ def error_text(e: Exception) -> str:
 	return getattr(e, 'message', None) or str(e) or e.__class__.__name__
 
 
-async def check(factory, data: dict, guild) -> dict:
-	""" Validate every field; returns {name: input value} or raises ConfigError with all field errors. """
+async def check(factory, data: dict, guild, cfg=None, allow_role=None) -> dict:
+	"""
+	Validate every field; returns {name: input value} or raises ConfigError with all field errors.
+	With cfg and allow_role(role) -> bool: Discord roles newly chosen in cfg must pass allow_role.
+	"""
 	if not isinstance(data, dict):
 		raise ConfigError({'_': "Config must be a JSON object."})
 	errors, inputs = {}, {}
@@ -176,6 +181,8 @@ async def check(factory, data: dict, guild) -> dict:
 			inputs[key] = to_input(v, value)
 			obj = await v.wrap(await v.validate(inputs[key], guild), guild)
 			v.verify(obj)
+			if cfg is not None and allow_role and (err := cfg.role_error(key, obj, allow_role)):
+				errors[key] = err
 		except Exception as e:
 			errors[key] = error_text(e)
 	if errors:
@@ -183,8 +190,8 @@ async def check(factory, data: dict, guild) -> dict:
 	return inputs
 
 
-async def apply(cfg, data: dict, guild) -> None:
-	inputs = await check(cfg._factory, data, guild)
+async def apply(cfg, data: dict, guild, allow_role=None) -> None:
+	inputs = await check(cfg._factory, data, guild, cfg, allow_role)
 	if inputs:
 		try:
 			await cfg.update(inputs)

@@ -146,6 +146,15 @@ def member_dict(m):
 	return dict(id=str(m.id), name=get_nick(m), avatar=str(avatar.with_size(64)) if avatar else None)
 
 
+def queued_dict(q, m):
+	""" A queued player, with the role they picked (Roles tab), if any. """
+	d = member_dict(m)
+	if d and (role := q.find_role(q.role_of(m))):
+		emoji = role.get('emoji') or None
+		d['role'] = dict(name=role['name'], emoji=None if emoji and emoji.startswith("<") else emoji)   # custom emoji: name only
+	return d
+
+
 def queue_dict(q):
 	s = bot.series.of(q)
 	return dict(id=str(q.id), name=q.name, size=q.cfg.size, players=len(q.queue), designated_server=q.cfg.designated_server, paused=q.paused,
@@ -649,8 +658,10 @@ async def api_guild(request):
 		dict(id=str(c.id), name=c.name, category=c.category.name if c.category else None)
 		for c in sorted(guild.voice_channels, key=lambda c: (c.category.position if c.category else -1, c.position))
 	]
+	allow_role = acc.allow_role()
 	roles = [
-		dict(id=str(r.id), name=r.name, color=f"#{r.color.value:06x}" if r.color.value else None, managed=r.managed)
+		dict(id=str(r.id), name=r.name, color=f"#{r.color.value:06x}" if r.color.value else None, managed=r.managed,
+			 allowed=allow_role(r))  # may be chosen in settings: not above the user's highest Discord role
 		for r in reversed(guild.roles)
 	]
 	return web.json_response(dict(
@@ -670,7 +681,7 @@ async def api_guild_overview(request):
 		channels=len(qcs),
 		queues=sum(len(qc.queues) for qc in qcs),
 		players_in_queue=len({m.id for q in active for m in q.queue}),
-		active_queues=[dict(queue_dict(q), channel=str(q.qc.id), who=[member_dict(m) for m in q.queue]) for q in active],
+		active_queues=[dict(queue_dict(q), channel=str(q.qc.id), who=[queued_dict(q, m) for m in q.queue]) for q in active],
 		matches=[match_dict(m) for m in matches],
 	))
 
@@ -1270,7 +1281,7 @@ async def api_channel_save(request):
 	qc, guild, acc = get_qc(request, "edit_channel")
 	body = await read_json(request)
 	try:
-		await schema.apply(qc.cfg, body.get("values", {}), guild)
+		await schema.apply(qc.cfg, body.get("values", {}), guild, acc.allow_role())
 	except schema.ConfigError as e:
 		return jerror(400, "Some fields are invalid.", fields=e.errors)
 	log.info(f"WEBUI| {request['user']['name']} updated #{guild.get_channel(qc.id) or qc.id} config: {', '.join(body.get('values', {}))}.")
@@ -1440,7 +1451,7 @@ async def api_channel_live(request):
 					for i in (0, 1)],
 			))
 	return web.json_response(dict(
-		queues=[dict(queue_dict(q), who=[member_dict(m) for m in q.queue]) for q in qc.queues],
+		queues=[dict(queue_dict(q), who=[queued_dict(q, m) for m in q.queue]) for q in qc.queues],
 		matches=matches,
 	))
 
@@ -1594,7 +1605,7 @@ async def api_queue_save(request):
 	if err := _slipgate_limits_error(q, values):
 		return err
 	try:
-		await schema.apply(q.cfg, values, guild)
+		await schema.apply(q.cfg, values, guild, acc.allow_role())
 	except schema.ConfigError as e:
 		return jerror(400, "Some fields are invalid.", fields=e.errors)
 	log.info(f"WEBUI| {request['user']['name']} updated queue {q.name} config: {', '.join(values)}.")

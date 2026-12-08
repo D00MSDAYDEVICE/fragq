@@ -29,6 +29,7 @@ services:
     env_file: .env
     environment:
       DATA_DIR: /data
+      LOG_DIR: /logs   # inside the container; LOG_DIR in .env is the folder on this machine
       MYSQL_HOST: db
       WEB_PORT: "8000"
     depends_on:
@@ -36,6 +37,7 @@ services:
         condition: service_healthy
     volumes:
       - fragq_data:/data
+      - ${LOG_DIR:-./logs}:/logs
     expose:
       - "8000"
     # Allow time to save queue/match state on shutdown.

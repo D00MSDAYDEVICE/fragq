@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.7.4 (2026-12-07)
+
+### New
+
+- **Player roles.** A queue's new **Roles** tab (between Maps and Voice) lists roles players can pick, such as
+  Offense, Defense or Sniper, each with an optional emoji and an optional limit per team (**Max Duplicate Roles**). Picking one is optional:
+  after **Join** or `/add`, FragQ offers the roles in a private message (press another to change it, or **No
+  role**); in chat, `!add ctf sniper` / `+ctf sniper`, and the new **`!role`** / **`/role`** picks, drops
+  (`!role none`) or lists them. A full role still lets the player join, without a role. Roles show next to names
+  on the queue panel (with how many have each), in `!who`, in the draft and match messages and in the web panel.
+  Random teams and matchmaking split each role as evenly as they can between the two teams (matchmaking then
+  balances ratings within that); in a draft, captains see the roles. Players who go back to the queue after a
+  failed check-in keep their role, and queued roles survive a restart.
+- **`/fragqhelp`** lists the commands in groups (joining, matches, stats), with the channel's prefix. Moderators
+  also see the moderator commands and admins the admin ones; it links to the full list. It works in any
+  channel, and only the member who asked sees it.
+
+### Changed
+
+- **Rating ranks' "Role" column is now "Role Granted if Reached"**, with a description of how rank roles work. The
+  variable is still `role`, so saved configs and `!set_channel_cfg` keep working.
+- **Log files are in a `logs` folder next to `.env`** instead of inside the data volume. `LOG_DIR` in `.env`
+  (default `./logs`) picks the host folder, and `docker-compose.yml` mounts it in the container as `/logs`.
+  The container starts as root only long enough to give the bot's user that folder, then runs FragQ as that
+  user; if the folder still can't be written, FragQ warns and keeps logging in the data volume. Older logs
+  stay in the volume: `sudo docker compose cp app:/data/logs/. ./logs/` copies them out.
+- **The log no longer grows without limit.** Instead of a new file at every start, FragQ writes `fragq.log` and
+  carries on in it after a restart. At 2 MB it becomes `fragq.log.1` (and that one `fragq.log.2`), so at most
+  three files, 6 MB in all, are kept.
+
+### Fixed
+
+- **Settings could hand out Discord roles above your own.** Anyone allowed to edit channel or queue settings
+  (for example with the web panel's *Manager* preset, or a channel's Admin role in chat) could choose any role
+  as a rank role or promotion role, and FragQ would then give it out: to everyone reaching that rating, or to
+  anyone typing `!subscribe`, themselves included. Roles can now only be newly chosen if they aren't higher than
+  your own highest Discord role. The web panel greys out the others, and the server refuses them in every way
+  settings are changed (web panel, imports, `!set_channel_cfg`, `!set_queue_cfg`, `/channel set`, `/queue set`).
+  Roles already set stay. Server admins and the bot owner aren't limited.
+- **Leave during a check-in.** When a queue filled, its players moved into the check-in, so the panel's
+  **Leave** button, `!remove`, `--` and `-queue` no longer found them and did nothing. They now work like
+  `!notready` there, following the queue's check-in settings. A player in a match past the check-in is told
+  to ask for a substitute with `!subme` instead. A moderator's `/queue remove_player` now takes a player out
+  of a check-in too, whatever its settings (the channel is told who did it), and points to
+  `/match sub_player` for a match that has started.
+- **Slash command errors are logged again.** An unexpected error in a slash command failed while writing its
+  own log entry, so the error never reached the log.
+
 ## 1.7.1 (2026-12-03)
 
 ### New

@@ -7,7 +7,7 @@ do the same thing.
 
 If the channel has a [queue panel](../queue-panel/panel.md), press <span class="dbtn green">➕ Join</span>.
 With several queues, each has its own **Join *queue*** button. <span class="dbtn red">✖️ Leave</span>
-removes you from every queue on the channel. The bot's reply is only visible to you, so the channel
+removes you from every queue on the channel, or drops you out of a check-in, like `!notready`. The bot's reply is only visible to you, so the channel
 stays clean.
 
 ## With chat commands
@@ -22,12 +22,32 @@ stays clean.
 | `!remove` / `!l` | Leave all queues; `!remove duel` leaves one |
 | `!who` | List who is in each queue |
 
+Leaving also works during a check-in: `--`, `!remove` and the **Leave** button drop you out of it, like
+`!notready`. Once the match has started, ask for a substitute with `!subme` instead.
+
 `!` is the default prefix; a channel can use another one (**Command prefix**, `prefix`). The default
 queues are those with **is default** (`is_default`) turned on.
 
 ## With slash commands
 
 `/add`, `/remove` and `/who` work like their chat versions, with the queue names offered as you type.
+
+## Player roles
+
+A queue can offer roles, such as Offense, Defense or Sniper. Picking one is optional, and only tells the
+others what you want to play.
+
+- **Join button or `/add`:** after you join, FragQ shows the roles in a message only you can see. Press
+  one to take it, or **No role**. You can press another while you wait to change it.
+- **Chat:** type the role after the queue, `!add ctf sniper` or `+ctf sniper`, or pick it after joining with
+  `!role sniper`. `!role none` drops it, and `!role` lists the roles and how many players have each.
+- **Full roles:** a role can be limited to a number of players per team (the queue's **Max Duplicate
+  Roles**). When it's full, you still join
+  the queue, without a role, and can pick another.
+
+Your role shows next to your name on the queue panel, in `!who` and in the match message. With random
+teams or matchmaking, FragQ splits each role as evenly as it can between the two teams; in a draft, the
+captains see everyone's role. If a check-in fails, players who go back to the queue keep their role.
 
 ## Staying in the queue
 

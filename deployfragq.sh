@@ -7,7 +7,7 @@ command -v docker >/dev/null || { echo "Docker is not installed."; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "The Docker Compose plugin (docker compose) is required."; exit 1; }
 
 start_stack() {
-  mkdir -p certs backups
+  mkdir -p certs backups logs
   docker compose up -d --build
 }
 

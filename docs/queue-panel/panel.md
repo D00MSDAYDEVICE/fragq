@@ -21,6 +21,8 @@ click instead of typing commands, and the message always shows who is in which q
 - **The buttons**: <span class="dbtn green">➕ Join</span> per queue (**Join *name*** when there are
   several), <span class="dbtn red">✖️ Leave</span>, and the
   [moderator buttons](moderators.md) 👤 and ⏸️, plus ⏹️ on a channel with a series queue.
+  **Leave** takes you out of every queue on the channel, like `!remove`. During a check-in it works like
+  `!notready`; in a match that has started it doesn't take you out, and FragQ suggests `!subme`.
 - **The footer** reminds players of `!add` / `!remove` and explains the moderator icons, because
   Discord buttons can't show tooltips.
 

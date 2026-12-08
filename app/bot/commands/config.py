@@ -4,9 +4,18 @@ __all__ = [
 ]
 
 import json
+from core.cfg_factory import role_limit
+from core.config import cfg as app_cfg
 from core.utils import find, get, split_big_text
 from core.console import log
 import bot
+
+
+def _allow_role(ctx):
+	""" Roles the author may newly set: none above their highest Discord role, unless they're a Discord admin. """
+	m = ctx.author
+	admin = m.id == app_cfg.DC_OWNER_ID or m.id == m.guild.owner_id or m.guild_permissions.administrator
+	return role_limit(m, admin)
 
 
 async def create_pickup(ctx, name: str, size: int = 8):
@@ -48,7 +57,7 @@ async def set_qc(ctx, variable: str, value: str):
 	if variable not in ctx.qc.cfg_factory.variables.keys():
 		raise bot.Exc.SyntaxError(f"No such variable '{variable}'.")
 	try:
-		await ctx.qc.cfg.update({variable: value})
+		await ctx.qc.cfg.update({variable: value}, allow_role=_allow_role(ctx))
 	except Exception as e:
 		raise bot.Exc.ValueError(str(e))
 	else:
@@ -65,7 +74,7 @@ async def set_queue(ctx, queue: str, variable: str, value: str):
 		raise bot.Exc.SyntaxError(f"No such variable '{variable}'.")
 
 	try:
-		await q.cfg.update({variable: value})
+		await q.cfg.update({variable: value}, allow_role=_allow_role(ctx))
 	except Exception as e:
 		raise bot.Exc.ValueError(str(e))
 	else:
@@ -100,7 +109,7 @@ async def set_qc_cfg(ctx, cfg):
 	""" Update QueueChannel configuration via JSON string """
 	ctx.check_perms(ctx.Perms.ADMIN)
 	try:
-		await ctx.qc.cfg.update(json.loads(cfg))
+		await ctx.qc.cfg.update(json.loads(cfg), allow_role=_allow_role(ctx))
 	except Exception as e:
 		raise bot.Exc.ValueError(str(e))
 	else:
@@ -114,7 +123,7 @@ async def set_queue_cfg(ctx, queue: str, cfg: str):
 		raise bot.Exc.SyntaxError(f"Queue '{queue}' not found on the channel.")
 
 	try:
-		await q.cfg.update(json.loads(cfg))
+		await q.cfg.update(json.loads(cfg), allow_role=_allow_role(ctx))
 	except Exception as e:
 		raise bot.Exc.ValueError(str(e))
 	else:

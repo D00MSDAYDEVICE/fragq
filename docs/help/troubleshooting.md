@@ -9,7 +9,9 @@ docker compose logs -f caddy   # HTTPS certificates
 docker compose logs db         # the database
 ```
 
-The bot owner also sees the recent log on the **Bot status** page.
+The bot's log is also saved in the `logs` folder ([`LOG_DIR`](../administration/env.md#logging)): `fragq.log`
+holds the newest lines, `fragq.log.1` and `fragq.log.2` the older ones. The bot owner also sees the recent log
+on the **Bot status** page.
 
 ## Build fails: `compile_locales.sh: line 2: $'\r': command not found`
 

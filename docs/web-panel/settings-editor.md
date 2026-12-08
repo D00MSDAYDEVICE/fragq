@@ -10,7 +10,8 @@ immediately, exactly as if they were typed in chat.
 
 1. Select a channel (for channel settings) or a queue (for queue settings) in the channel tree.
 2. Pick a section: **General**, **Auto-remove**, **Messages**, **Rating** and **Leaderboard** for
-   channels; **General**, **Teams**, **Appearance** and **Maps** for queues.
+   channels; **General**, **Teams**, **Appearance**, **Maps**, **Roles**, **Voice** and **Slipgate** for
+   queues.
 3. Change values. A bar at the bottom counts the unsaved changes.
 4. Press **Save changes**, or **Discard** to undo them. If you leave the page with unsaved changes,
    the panel asks first.
@@ -24,7 +25,7 @@ If a value is rejected, the setting is marked with the bot's error message and n
 | Text, numbers | A text box |
 | On / off | A switch |
 | Choice | Buttons or a list with the allowed values |
-| Role, channel | A searchable list of the server's roles or text channels |
+| Role, channel | A searchable list of the server's roles or text channels. Roles above your own highest Discord role are greyed out ([why](../administration/access.md#discord-roles-in-settings)). |
 | Duration | Text such as `1h 30m`, `45m` or `00:15:00` |
 | Percent | A slider |
 | Tables (maps, aliases, ranks) | Rows you can add, edit and remove |

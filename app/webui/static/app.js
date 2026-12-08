@@ -203,7 +203,7 @@
     popover(anchor, list, { alignRight: true, minWidth: 220 });
   }
 
-  // Searchable single-select. items: [{id, name, color?, meta?, group?}]
+  // Searchable single-select. items: [{id, name, color?, meta?, group?, disabled?}]; disabled ones show but can't be chosen
   function picker(opts) {
     var wrap = h("div", { class: "picker" });
     var btn = h("button", { class: "picker-btn", type: "button", "aria-haspopup": "listbox" });
@@ -238,7 +238,8 @@
         if (!shown.length) { list.appendChild(h("div", { class: "pop-empty", text: "No matches" })); return; }
         hl = Math.min(hl, shown.length - 1);
         shown.forEach(function (it, idx) {
-          var b = h("button", { class: "pop-item" + (it.id === opts.value ? " sel" : "") + (idx === hl ? " hl" : ""), type: "button", role: "option",
+          var b = h("button", { class: "pop-item" + (it.id === opts.value ? " sel" : "") + (idx === hl ? " hl" : "") + (it.disabled ? " dis" : ""), type: "button", role: "option",
+            disabled: !!it.disabled, title: it.disabled && it.why ? it.why : null, "aria-disabled": it.disabled ? "true" : null,
             onclick: function () { choose(it); } });
           if (opts.kind === "user") b.appendChild(it.avatar ? h("img", { class: "av-sm round", src: it.avatar, alt: "", loading: "lazy" }) : icon("users"));
           if (opts.kind === "role" && it.id) b.appendChild(h("span", { class: "rdot", style: it.color ? "background:" + it.color : "" }));
@@ -252,6 +253,7 @@
         if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
       }
       function choose(it) {
+        if (it.disabled) return;
         opts.value = it.id;
         closePop();
         label();
@@ -936,7 +938,8 @@
   }
 
   function personEl(p) {
-    return h("span", { class: "person" }, p && p.avatar ? h("img", { src: p.avatar, alt: "", loading: "lazy" }) : h("span", { style: "width:6px" }), p ? p.name : "?");
+    return h("span", { class: "person" }, p && p.avatar ? h("img", { src: p.avatar, alt: "", loading: "lazy" }) : h("span", { style: "width:6px" }), p ? p.name : "?",
+      p && p.role ? h("span", { class: "prole", title: "Role: " + p.role.name, text: p.role.emoji ? p.role.emoji + " " + p.role.name : p.role.name }) : null);
   }
 
   function seriesText(s) {
@@ -3090,7 +3093,12 @@
 
   function rolePicker(val, onChange) {
     return picker({ kind: "role", value: val, placeholder: "Select a role…", missing: "Missing role", allowNone: true, noneLabel: "No role",
-      items: S.guild.roles.map(function (r) { return { id: r.id, name: r.name, color: r.color, meta: r.managed ? "bot" : "" }; }),
+      // Roles above the user's own highest Discord role show greyed out: the server refuses them (the bot gives some out).
+      items: S.guild.roles.map(function (r) {
+        var why = "Higher than your highest Discord role";
+        return { id: r.id, name: r.name, color: r.color, meta: r.allowed === false ? "above your role" : r.managed ? "bot" : "",
+          disabled: r.allowed === false && r.id !== val, why: why };
+      }),
       onChange: onChange });
   }
   function channelPicker(val, onChange) {
@@ -3180,8 +3188,9 @@
         self.refreshField(name);
         var inputs = self.el.querySelectorAll('.field[data-name="' + name + '"] tbody tr:last-child input');
         if (inputs[0]) inputs[0].focus();
-      } }, icon("plus"), "Add row"),
+      } }, icon("plus"), v.add_label || "Add row"),
       single ? h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: function () { self.bulk = self.bulk || {}; self.bulk[name] = true; self.refreshField(name); } }, icon("edit"), "Bulk edit") : null,
+      v.note ? h("p", { class: "vt-note", text: v.note }) : null,
       rows.length ? h("span", { class: "faint mono", style: "font-size:11.5px;margin-left:auto", text: rows.length + " row" + (rows.length === 1 ? "" : "s") }) : null);
     append(wrap, [h("table", { class: "vtable" }, thead, tbody), foot]);
     return wrap;

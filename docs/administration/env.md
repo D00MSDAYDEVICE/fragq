@@ -52,6 +52,22 @@ docker compose up -d
 | Variable | Default | Purpose |
 |---|---|---|
 | `LOG_LEVEL` | `INFO` | `CHAT`, `DEBUG`, `COMMANDS`, `INFO` or `ERRORS`, from most to least detail |
+| `LOG_DIR` | `./logs` | The folder on the host for the log files. Relative to the FragQ folder, or an absolute path such as `/var/log/fragq`. `docker-compose.yml` mounts it in the container as `/logs`. |
+
+The bot starts as root only long enough to give its own user (uid 1000) the log folder, so a folder Docker
+creates still works. If FragQ still can't write there, it logs a warning and keeps the files in the data volume
+instead.
+
+The log is written to `fragq.log`, and restarts carry on in the same file. When it reaches 2 MB it is renamed
+`fragq.log.1`, the previous `fragq.log.1` becomes `fragq.log.2`, and a new `fragq.log` starts. The oldest file
+is dropped, so the folder never holds more than 6 MB of logs. To keep a log for longer, copy it elsewhere.
+
+Logs written by earlier versions (`log_<date>.txt`, one per start) stay in the data volume. To copy them into
+the folder:
+
+```bash
+sudo docker compose cp app:/data/logs/. ./logs/
+```
 
 ## Update check
 
@@ -62,8 +78,9 @@ docker compose up -d
 
 ## Set by docker-compose.yml
 
-These are set for you and normally left alone: `DATA_DIR=/data` (saved queue state, logs, the session
-key and the avatar cache), `MYSQL_HOST=db`, `WEB_PORT=8000`.
+These are set for you and normally left alone: `DATA_DIR=/data` (saved queue state, the session key and the
+avatar cache), `LOG_DIR=/logs` (inside the container; `LOG_DIR` in `.env` names the host folder mapped there),
+`MYSQL_HOST=db`, `WEB_PORT=8000`.
 
 ## Legacy names
 

@@ -65,7 +65,7 @@ async def run_slash_coro(ctx: SlashContext, coro: Callable, **kwargs):
 		await ctx.error(str(e), title="RuntimeError")
 		log.error("\n".join([
 			f"Error processing /slash command {coro.__name__}.",
-			f"QC: {ctx.channel.guild.name}>#{ctx.channel.name} ({qc.id}).",
+			f"QC: {ctx.channel.guild.name}>#{ctx.channel.name} ({ctx.qc.id}).",
 			f"Member: {ctx.author} ({ctx.author.id}).",
 			f"Kwargs: {kwargs}.",
 			f"Exception: {str(e)}. Traceback:\n{traceback.format_exc()}=========="
@@ -433,9 +433,25 @@ async def _add(
 	queues: str = SlashOption(
 		name="queues",
 		description="Queues you want to add to.",
+		required=False),
+	role: str = SlashOption(
+		name="role",
+		description="Your role in the queue, if it has roles (optional).",
 		required=False)
-): await run_slash(bot.commands.add, interaction=interaction, queues=queues)
+): await run_slash(bot.commands.add, interaction=interaction, queues=queues, role=role)
 _add.on_autocomplete("queues")(autocomplete.queues)
+_add.on_autocomplete("role")(autocomplete.player_roles)
+
+
+@dc.slash_command(name='role', description='Pick your role in the queues you are in, or list the roles.', **guild_kwargs)
+async def _role(
+	interaction: Interaction,
+	role: str = SlashOption(
+		name="role",
+		description="A role of the queue, or none to drop yours. Leave empty to list the roles.",
+		required=False)
+): await run_slash(bot.commands.role, interaction=interaction, role=role)
+_role.on_autocomplete("role")(autocomplete.player_roles)
 
 
 @dc.slash_command(name='remove', description='Remove yourself from the channel queues.', **guild_kwargs)
@@ -541,6 +557,15 @@ async def _fragqinfo(interaction: Interaction):
 	where = f"{interaction.guild.name} | #{getattr(interaction.channel, 'name', '?')}" if interaction.guild else "DM"
 	log.command(f"{where} | {interaction.user.name}: /fragqinfo")
 	await interaction.response.send_message(embed=bot.info.embed(interaction.guild, interaction.channel_id), ephemeral=True)
+
+
+@dc.slash_command(name='fragqhelp', description='List the FragQ commands you can use here.', **guild_kwargs)
+async def _fragqhelp(interaction: Interaction):
+	# Like /fragqinfo: works in any channel, and only the member who asked sees it.
+	where = f"{interaction.guild.name} | #{getattr(interaction.channel, 'name', '?')}" if interaction.guild else "DM"
+	log.command(f"{where} | {interaction.user.name}: /fragqhelp")
+	await interaction.response.send_message(
+		embed=bot.info.help_embed(interaction.user, interaction.channel, interaction.channel_id), ephemeral=True)
 
 
 @dc.slash_command(name='matches', description='Show active matches on the channel.', **guild_kwargs)

@@ -25,9 +25,10 @@ COPY . .
 COPY --from=locales /src/locales/compiled ./locales/compiled
 
 RUN useradd --uid 1000 --create-home fragq \
- && mkdir -p /data \
- && chown fragq:fragq /data
-USER fragq
+ && mkdir -p /data /logs \
+ && chown fragq:fragq /data /logs
+# No USER line: docker-start.py starts as root, makes the mounted logs folder writable for fragq, then runs
+# FragQ as fragq.
 VOLUME ["/data"]
 EXPOSE 8000
 
@@ -36,4 +37,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
 
 # SIGTERM (docker stop) saves the queues and running matches to /data/saved_state.json.
 STOPSIGNAL SIGTERM
-CMD ["python", "FragQ.py"]
+CMD ["python", "docker-start.py"]

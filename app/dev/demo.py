@@ -147,6 +147,23 @@ class Role:
 		self.guild, self.id, self.name, self.color, self.managed = guild, rid, name, Color(color), managed
 		self.mentionable = True
 		self.permissions = Perms(administrator=name.startswith("ADMIN"))
+		self.position = 0  # Discord's role order: 0 is @everyone, higher is higher in the server's role list
+
+	# Compared like nextcord's roles: by position, then id
+	def _key(self):
+		return (self.position, self.id)
+
+	def __lt__(self, other):
+		return self._key() < other._key()
+
+	def __le__(self, other):
+		return self._key() <= other._key()
+
+	def __gt__(self, other):
+		return self._key() > other._key()
+
+	def __ge__(self, other):
+		return self._key() >= other._key()
 
 	def is_default(self):
 		return self.id == self.guild.id
@@ -338,6 +355,10 @@ class Member:
 		self.discriminator = "0"
 		self.voice = None   # SimpleNamespace(channel=VoiceChannel) while in voice
 
+	@property
+	def top_role(self):
+		return max(self.roles + [self.guild.default_role])
+
 	async def move_to(self, channel, reason=None):
 		if self.voice is None:
 			raise NotFound(SimpleNamespace(status=400, reason="Bad Request"), "Target user is not connected to voice.")
@@ -480,6 +501,11 @@ def build_world():
 			  "rapha", "sotrix", "tensa", "nino", "brut", "koya"]:
 		td.members.append(Member(td, next(ids), n, roles=[td.roles[-2]]))
 	td.members[1].roles.append(next(r for r in td.roles if r.name == "Moderator"))  # sk1nner moderates
+	# Role order as in a real server (guild.roles runs bottom to top): the bot's role on top, then the admins
+	order = ["@everyone", "Quake Player", "Shitter", "Vetted", "Div 1 Captain", "PUG-Alerts", "Moderator", "ADMIN / Organizers", "FragQ"]
+	for r in td.roles:
+		r.position = order.index(r.name)
+	td.roles.sort(key=lambda r: r.position)
 	td.me = Member(td, BotUser.id, "FragQ", admin=True)
 
 	qfn = Guild(next(ids), "Quake For Newbies", 999)
@@ -544,6 +570,19 @@ async def seed():
 	if duel.queues:
 		duel.queues[0].queue = players[5:6]
 		bot.active_queues.append(duel.queues[0])
+	# Player roles (the Roles tab) on the CTF queue, and a few players who picked them
+	ctf = bot.queue_channels[by_name["🟡│ctf-pug"].id]
+	if ctf.queues:
+		q = ctf.queues[0]
+		if not q.cfg.player_roles:
+			await q.cfg.update({"player_roles": [
+				dict(name="Offense", emoji="⚔️", per_team=None),
+				dict(name="Defense", emoji="🛡️", per_team=None),
+				dict(name="Sniper", emoji="🎯", per_team="1"),
+			]})
+		q.queue = players[6:9]
+		q.roles = {players[6].id: "Offense", players[7].id: "Sniper"}
+		bot.active_queues.append(q)
 
 	# Leaderboard rows
 	import random
@@ -722,6 +761,21 @@ async def dev_fragqinfo(request):
 	return web.json_response(dict(ok=True))
 
 
+async def dev_slash(request):
+	"""
+	Run a slash command: {"channel_id", "user_id", "command": "_fragqhelp", "args": {...}}. An arg named
+	player is a member id, passed as a mention. Replies land in the channel, private ones as ephemeral messages.
+	"""
+	from bot.context.slash import commands as slash
+	body = await request.json()
+	channel, user = _channel_and_user(body)
+	args = dict(body.get("args") or {})
+	if "player" in args:   # a mention: the demo's members aren't nextcord Members, which get_member takes as they are
+		args["player"] = f"<@{args['player']}>"
+	await getattr(slash, body["command"]).callback(FakeInteraction(channel, user, body["command"]), **args)
+	return web.json_response(dict(ok=True))
+
+
 async def dev_press(request):
 	body = await request.json()
 	channel, user = _channel_and_user(body)
@@ -813,6 +867,7 @@ async def main():
 	app.router.add_post("/dev/bot-perms", dev_bot_perms)
 	app.router.add_post("/dev/channel-access", dev_channel_access)
 	app.router.add_post("/dev/fragqinfo", dev_fragqinfo)
+	app.router.add_post("/dev/slash", dev_slash)
 	app.router.add_route("*", "/dev/latest-version", dev_latest_version)
 	app.router.add_get("/dev/checkmatch-choices", dev_checkmatch_choices)
 	app.router.add_get("/dev/dms", dev_dms)

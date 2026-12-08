@@ -7,13 +7,19 @@ from core.client import dc
 
 import bot
 
+MAX_ROLES = 10
+
+
+def _role_name_ok(name):
+	return 0 < len(name) <= 20 and not any(c in name for c in ": \t\n`*_~|") and name.lower() != "none"
+
 
 class PickupQueue:
 
 	cfg_factory = CfgFactory(
 		table=FactoryTable(name="pq_configs", p_key="pq_id", f_key="channel_id"),
 		name="pq_config",
-		sections=["General", "Teams", "Appearance", "Maps", "Voice", "Slipgate"],
+		sections=["General", "Teams", "Appearance", "Maps", "Roles", "Voice", "Slipgate"],
 		icon='pq.png',
 		variables=[
 			Variables.StrVar(
@@ -426,6 +432,36 @@ class PickupQueue:
 					Variables.StrVar("name", notnull=True)
 				]
 			),
+			VariableTable(
+				"player_roles", display="Player roles", section="Roles",
+				description=(
+					"Players can optionally select an in-game player role when joining a queue, (Offense, Defense, etc). "
+					"These are not Discord roles. After joining, FragQ privately prompts players to choose a role. This can "
+					"also be specified with \"!add ctf sniper\" or changed later using !role."
+				),
+				add_label="Add Role",
+				note="\n".join([
+					"\"Max Duplicate Roles\" sets the maximum number of players assigned to each role on a single team. "
+					"Random team generation distributes roles as evenly as possible. During a draft, captains can see each "
+					"player's selected role.",
+					"Supports up to " + str(MAX_ROLES) + " configurable roles."
+				]),
+				variables=[
+					Variables.StrVar(
+						"name", display="Role", notnull=True, description="One word, at most 20 characters.",
+						verify=lambda s: _role_name_ok(s),
+						verify_message="A role name is one word of at most 20 characters, and not 'none'."
+					),
+					Variables.EmojiVar("emoji", display="Emoji", description="Optional, shown next to the players who picked the role."),
+					Variables.IntVar(
+						"per_team", display="Max Duplicate Roles",
+						description="Optional: at most this many players on each team can have this role.",
+						verify=lambda n: 1 <= n <= 50, verify_message="Max Duplicate Roles must be between 1 and 50."
+					),
+				],
+				verify=lambda rows: len(rows) <= MAX_ROLES and len({r['name'].lower() for r in rows}) == len(rows),
+				verify_message="Up to " + str(MAX_ROLES) + " roles, each with a different name."
+			),
 			Variables.BoolVar(
 				"voice_moves",
 				display="Move players in voice",
@@ -483,7 +519,8 @@ class PickupQueue:
 			queue_type=self.__class__.__name__,
 			queue_id=self.id,
 			channel_id=self.qc.id,
-			players=[i.id for i in self.queue if i]
+			players=[i.id for i in self.queue if i],
+			roles={str(m.id): r for m in self.queue if m and (r := self.role_of(m))}
 		)
 
 	@classmethod
@@ -500,6 +537,7 @@ class PickupQueue:
 			raise bot.Exc.ValueError(f"Error fetching guild members.")
 
 		q.queue = players
+		q.roles = {int(uid): name for uid, name in (data.get('roles') or {}).items()}
 		if q.length and q not in bot.active_queues:
 			bot.active_queues.append(q)
 
@@ -508,6 +546,7 @@ class PickupQueue:
 		self.cfg = cfg
 		self.id = self.cfg.p_key
 		self.queue = []
+		self.roles = {}  # member id -> the player role (Roles tab) they picked in this queue
 		self.last_maps = []
 		self.series = None  # dict while a series is on: bot.series
 
@@ -534,7 +573,87 @@ class PickupQueue:
 
 	@property
 	def who(self):
-		return "/".join([f"`{get_nick(m)}`" for m in self.queue])
+		return "/".join([f"`{get_nick(m)}`" + self.role_suffix(m) for m in self.queue])
+
+	# ---- player roles (the Roles tab): optional, picked after joining
+
+	def role_list(self):
+		""" The queue's roles: [{name, emoji, per_team}]. """
+		return list(self.cfg.player_roles or [])
+
+	def find_role(self, name):
+		""" The role row with this name (any case), or None. """
+		name = (name or "").strip().lower()
+		return next((r for r in self.role_list() if r['name'].lower() == name), None)
+
+	def role_of(self, member):
+		""" The name of the role a queued member picked, if it still exists. """
+		if member not in self.queue:
+			return None
+		role = self.find_role(self.roles.get(member.id))
+		return role['name'] if role else None
+
+	@staticmethod
+	def role_label(role):
+		return f"{role['emoji']} {role['name']}" if role.get('emoji') else role['name']
+
+	def role_suffix(self, member):
+		""" ' 🎯' or ' *Sniper*' after a player's name, or ''. """
+		role = self.find_role(self.role_of(member))
+		if not role:
+			return ""
+		return f" {role['emoji']}" if role.get('emoji') else f" *{role['name']}*"
+
+	def role_count(self, name):
+		return sum(1 for m in self.queue if self.role_of(m) == name)
+
+	def role_limit(self, role):
+		""" How many players of the queue can have the role (both teams), or None. """
+		return role['per_team'] * 2 if role.get('per_team') else None
+
+	def role_full(self, role, member=None):
+		limit = self.role_limit(role)
+		if limit is None or (member is not None and self.role_of(member) == role['name']):
+			return False
+		return self.role_count(role['name']) >= limit
+
+	def roles_text(self):
+		""" '🎯 Sniper 1/2 · Offense 2' — each role and how many have it. """
+		parts = []
+		for r in self.role_list():
+			n, limit = self.role_count(r['name']), self.role_limit(r)
+			parts.append(self.role_label(r) + f" {n}" + (f"/{limit}" if limit else ""))
+		return " · ".join(parts)
+
+	def set_role(self, member, name):
+		"""
+		Set (or with None, clear) a queued member's role. Raises bot.Exc.ValueError if there's no such role or it's
+		full. Returns the role row, or None when cleared.
+		"""
+		if member not in self.queue:
+			raise bot.Exc.ValueError(self.qc.gt("You are not in **{queue}**.").format(queue=self.name))
+		if name is None:
+			self.roles.pop(member.id, None)
+			return None
+		role = self.find_role(name)
+		if role is None:
+			raise bot.Exc.ValueError(self.qc.gt("**{queue}** has no role called {role}.").format(queue=self.name, role=f"`{name}`"))
+		if self.role_full(role, member):
+			raise bot.Exc.ValueError(self.qc.gt("**{role}** is full in **{queue}** ({n}/{n}).").format(
+				role=role['name'], queue=self.name, n=self.role_limit(role)))
+		self.roles[member.id] = role['name']
+		return role
+
+	def _prune_roles(self):
+		ids = {m.id for m in self.queue}
+		self.roles = {uid: r for uid, r in self.roles.items() if uid in ids}
+
+	def _roles_cfg(self, players):
+		""" For the match: who has which role, and the roles as they are now. """
+		return dict(
+			player_roles={str(p.id): r for p in players if (r := self.role_of(p))},
+			role_list=[dict(r) for r in self.role_list()]
+		)
 
 	@property
 	def length(self):
@@ -594,6 +713,7 @@ class PickupQueue:
 
 	async def reset(self):
 		self.queue = []
+		self.roles = {}
 		if self in bot.active_queues:
 			bot.active_queues.remove(self)
 
@@ -606,7 +726,8 @@ class PickupQueue:
 				self.qc.gt("You are not allowed to add to {queues} queues.".format(queues=self.name))
 			)
 
-	async def add_member(self, ctx, member):
+	async def add_member(self, ctx, member, role=None):
+		""" role: a role name the caller already checked (find_role, not full); set before a full queue starts. """
 		if (
 			self.cfg.blacklist_role and self.cfg.blacklist_role in member.roles
 			or self.cfg.whitelist_role and self.cfg.whitelist_role not in member.roles
@@ -623,6 +744,8 @@ class PickupQueue:
 
 		if member not in self.queue:
 			self.queue.append(member)
+			if role:
+				self.roles[member.id] = role
 
 			if self not in bot.active_queues:
 				bot.active_queues.append(self)
@@ -644,6 +767,7 @@ class PickupQueue:
 		members = [member for member in self.queue if member.id in ids]
 		for m in members:
 			self.queue.remove(m)
+		self._prune_roles()
 		return members
 
 	async def start(self, ctx):
@@ -651,6 +775,7 @@ class PickupQueue:
 			raise bot.Exc.PubobotException(self.qc.gt("Not enough players to start the queue."))
 
 		players = list(self.queue)
+		roles = self._roles_cfg(players)   # before queue_started takes the players out of the queues
 		dm_text = self.cfg.start_direct_msg or self.qc.gt("**{queue}** pickup has started @ {channel}!")
 		await self.qc.queue_started(
 			ctx,
@@ -666,7 +791,7 @@ class PickupQueue:
 		else:
 			team_size = int(self.cfg.size / 2)
 
-		await bot.Match.new(ctx, self, players, team_size=team_size, **self._match_cfg())
+		await bot.Match.new(ctx, self, players, team_size=team_size, **self._match_cfg(), **roles)
 
 	async def split(self, ctx, group_size: int = None, sort_by_rating: bool = False):
 		group_size = group_size or len(self.queue)//2
@@ -679,7 +804,8 @@ class PickupQueue:
 			self.queue = sorted(self.queue, key=lambda p: ratings[p.id], reverse=True)
 
 		groups = [self.queue[i-group_size:i] for i in range(group_size, len(self.queue)+1, group_size)]
-		for group in groups:
+		roles = [self._roles_cfg(group) for group in groups]   # before queue_started takes the players out
+		for group, group_roles in zip(groups, roles):
 			dm_text = self.cfg.start_direct_msg or self.qc.gt("**{queue}** pickup has started @ {channel}!")
 			await self.qc.queue_started(
 				ctx,
@@ -691,7 +817,7 @@ class PickupQueue:
 				))
 			)
 
-			await bot.Match.new(ctx, self, group, team_size=group_size//2, **self._match_cfg())
+			await bot.Match.new(ctx, self, group, team_size=group_size//2, **self._match_cfg(), **group_roles)
 
 	async def fake_ranked_match(self, ctx, winners, losers, draw=False):
 		if not self.cfg.ranked:
@@ -702,8 +828,11 @@ class PickupQueue:
 			team_names=self.cfg.team_names.split(" ") if self.cfg.team_names else None,
 		)
 
-	async def revert(self, ctx, not_ready, ready):
+	async def revert(self, ctx, not_ready, ready, roles=None):
+		""" roles: the match's player_roles, so players who go back to the queue keep the role they had. """
 		old_players = list(self.queue)
+		known = {**{int(uid): r for uid, r in (roles or {}).items()}, **self.roles}
+		self.roles = dict(known)
 		self.queue = list(ready)
 		if self.cfg.autostart:
 			while len(self.queue) < self.cfg.size and len(old_players):
@@ -719,6 +848,8 @@ class PickupQueue:
 			for p in ready:
 				await self.qc.update_expire(p)
 
+		self.roles = known   # a start above pruned the roles of the players left waiting
+		self._prune_roles()
 		await ctx.notice(self.qc.topic)
 		if self not in bot.active_queues and self.length:
 			bot.active_queues.append(self)

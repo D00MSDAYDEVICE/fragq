@@ -35,11 +35,44 @@ LEVEL_COLOURS = {'WARN': "\033[33m", 'ERROR': "\033[31m"}  # in a terminal; the 
 
 
 class Log:
+	""" Writes to fragq.log in LOG_DIR. At LOG_FILE_SIZE it becomes fragq.log.1 (older ones move up to .2, the
+	oldest is dropped) and a new fragq.log starts, so at most LOG_FILES files are kept. Restarts append. """
+
+	LOG_NAME = "fragq.log"
+	LOG_FILES = 3
+	LOG_FILE_SIZE = 2 * 1024 * 1024
 
 	def __init__(self):
-		self.file = open(data_path("logs", datetime.datetime.now().strftime("log_%Y-%m-%d_%H-%M.txt")), 'w', encoding='utf-8')
 		self.loglevel = LogLevelToInt.get(cfg.LOG_LEVEL, 3)
 		self.recent = deque(maxlen=500)  # shown in the web interface
+		fallback = None
+		try:
+			self._open(cfg.LOG_DIR or data_path("logs"), 'a')
+		except OSError as e:
+			if not cfg.LOG_DIR:
+				raise
+			# LOG_DIR isn't writable (a host folder owned by another user, say): keep logging in the data folder.
+			fallback = f"Can't write log files to {cfg.LOG_DIR} ({e.strerror}), writing them to {data_path('logs')} instead."
+			self._open(data_path("logs"), 'a')
+		if fallback:
+			self.warning(fallback)
+
+	def _open(self, folder, mode):
+		os.makedirs(folder, exist_ok=True)
+		self.path = os.path.join(folder, self.LOG_NAME)
+		self.file = open(self.path, mode, encoding='utf-8', newline='\n')  # LF on Windows too, so the size adds up
+		self.size = os.path.getsize(self.path)
+
+	def _rotate(self):
+		self.file.close()
+		try:
+			for i in range(self.LOG_FILES - 1, 0, -1):  # fragq.log.1 -> .2, then fragq.log -> .1
+				older = self.path if i == 1 else f"{self.path}.{i - 1}"
+				if os.path.exists(older):
+					os.replace(older, f"{self.path}.{i}")
+		except OSError:
+			pass  # can't rename: start fragq.log over instead
+		self._open(os.path.dirname(self.path), 'w')
 
 	@staticmethod
 	def display(string, colour=None):
@@ -64,8 +97,13 @@ class Log:
 			str(data))
 		self.display(string, LEVEL_COLOURS.get(log_level))
 		self.recent.append(string)
-		self.file.write(string + '\n')
+		line = string + '\n'
+		size = len(line.encode('utf-8'))
+		if self.size and self.size + size > self.LOG_FILE_SIZE:
+			self._rotate()
+		self.file.write(line)
 		self.file.flush()
+		self.size += size
 
 	def close(self):
 		self.file.close()

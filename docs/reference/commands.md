@@ -10,9 +10,10 @@ command and as a slash command. Chat commands start with the channel's prefix, `
 
 | Chat | Slash | Who | What it does |
 |---|---|---|---|
-| `++`, `!add`, `!j` | `/add` | everyone | Join the default queues, or the named ones: `!add duel 4v4` |
-| `+name` | | everyone | Join one queue: `+duel` |
-| `--`, `!remove`, `!l` | `/remove` | everyone | Leave all queues, or the named ones |
+| `++`, `!add`, `!j` | `/add` | everyone | Join the default queues, or the named ones: `!add duel 4v4`. On a queue with [player roles](../playing/joining.md#player-roles), add the role: `!add ctf sniper` |
+| `+name` | | everyone | Join one queue: `+duel`, or with a role: `+ctf sniper` |
+| `!role [role]` | `/role` | everyone | **FragQ** Pick your [player role](../playing/joining.md#player-roles) in the queues you're in (`!role none` drops it), or list the roles and how many have each |
+| `--`, `!remove`, `!l` | `/remove` | everyone | Leave all queues, or the named ones. During a check-in, drop out of it like `!notready` |
 | `-name` | | everyone | Leave one queue |
 | `!who` | `/who` | everyone | Who is in each queue |
 | `!queues` | `/queue list` | everyone | List the channel's queues |
@@ -66,7 +67,7 @@ Joining is refused while the channel is [paused](../queue-panel/moderators.md#pa
 | Chat | Slash | Who | What it does |
 |---|---|---|---|
 | | `/queue add_player` | Mod | Add a player to a queue. The 👤 panel button does the same. |
-| | `/queue remove_player` | Mod | Remove a player from the queues |
+| | `/queue remove_player` | Mod | Remove a player from the queues. During a check-in, take them out of it: the others go back to the queue, whatever the check-in settings. In a match that has started, use `/match sub_player` |
 | | `/queue clear` | Mod | Remove all players from the queues |
 | | `/queue start` | Mod | Start a queue that isn't full |
 | | `/queue split` | Mod | Split a queue into several matches |
@@ -112,6 +113,7 @@ Everything in the Configuration table can also be done in the [web panel](../web
 
 | Chat | Slash | Who | What it does |
 |---|---|---|---|
+| | `/fragqhelp` | everyone | **FragQ** The commands, grouped, with this channel's prefix. Moderators also see the moderator commands, and admins the admin ones. Works in any channel, and only you see the reply |
 | | `/fragqinfo` | everyone | **FragQ** The FragQ version, uptime, latency and number of servers; this server's queue channels, queues and matches in progress; whether FragQ is enabled in this channel; and links to the web panel, the commands, the docs and GitHub. Works in any channel, and only you see the reply |
 
 !!! tip "Slash commands not showing?"

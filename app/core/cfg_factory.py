@@ -175,7 +175,20 @@ class Config:
 		self.cfg_info = json.loads(row.pop("cfg_info"))
 		self.p_key = row.pop(cfg_factory.table.p_key)
 
-	async def update(self, data: dict) -> None:
+	def role_error(self, key, obj, allow_role):
+		"""
+		Why `obj` (a wrapped value of variable `key`) can't be saved by someone limited by allow_role(role) -> bool,
+		or None. Only roles that aren't in the current value are checked, so a role set earlier by an admin can stay.
+		"""
+		vo = self._factory.variables[key]
+		had = {r.id for r in role_values(vo, getattr(self, key, None))}
+		for role in role_values(vo, obj):
+			if role.id not in had and not allow_role(role):
+				return f"You can't choose @{role.name}: it is higher than your highest Discord role."
+		return None
+
+	async def update(self, data: dict, allow_role=None) -> None:
+		""" allow_role(role) -> bool: refuse newly chosen Discord roles it rejects (see role_error). """
 		guild = self._get_guild()
 
 		objects = dict()
@@ -187,6 +200,8 @@ class Config:
 			data[key] = await vo.validate(value, guild)
 			objects[key] = await vo.wrap(data[key], guild)
 			vo.verify(objects[key])
+			if allow_role and (err := self.role_error(key, objects[key], allow_role)):
+				raise ValueError(err)
 
 		# Update useful objects and push to database
 		on_change_triggers = set()
@@ -523,10 +538,13 @@ class DurationVar(Variable):
 class VariableTable(Variable):
 
 	def __init__(
-			self, name, variables=[], blank=None, default=[], **kwargs):
+			self, name, variables=[], blank=None, default=[], add_label=None, note=None, **kwargs):
 		super().__init__(name, default=default, **kwargs)
 		self.variables = {v.name: v for v in variables}
 		self.blank = blank if blank else {i: None for i in self.variables.keys()}
+		# Web editor only: the add button's label ("Add row" when not set), and text shown beside it.
+		self.add_label = add_label
+		self.note = note
 
 	async def validate(self, data, guild):
 		if type(data) == str:
@@ -561,6 +579,8 @@ class VariableTable(Variable):
 		for d in l:
 			for key, value in d.items():
 				self.variables[key].verify(value)
+		if l and not self.verify_f(l):   # checks across rows (unique names, a row limit...)
+			raise VerifyError(self.verify_message)
 		return True
 
 	def jsonify(self, l):
@@ -579,6 +599,29 @@ class ServerVar(StrVar):
 		if not valid_server_address(string):
 			raise ValueError(f"'{string[:60]}' is not a server address: use IP:port, such as 131.153.224.87:27970.")
 		return string
+
+
+def role_values(vo, obj):
+	""" The Discord roles in a wrapped value: a RoleVar's role, or the role cells of a table's rows. """
+	if obj is None:
+		return []
+	if isinstance(vo, RoleVar):
+		return [obj]
+	if isinstance(vo, VariableTable):
+		return [r for row in obj for k, col in vo.variables.items() for r in role_values(col, row.get(k))]
+	return []
+
+
+def role_limit(member, is_admin=False):
+	"""
+	allow_role for Config.update(): roles no higher than the member's highest Discord role. Discord admins
+	(is_admin) may choose any role; no member (left the server): none at all.
+	"""
+	if is_admin:
+		return lambda role: True
+	if member is None:
+		return lambda role: False
+	return lambda role: role <= member.top_role
 
 
 class Variables:

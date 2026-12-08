@@ -52,7 +52,7 @@ def cell(text):
 
 
 def description(v):
-	text = (v.get("description") or "").strip()
+	text = "\n".join(t for t in (v.get("description"), v.get("note")) if t).strip()
 	lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
 	if not lines:
 		return ""
@@ -72,7 +72,8 @@ def default(v):
 
 
 def table_details(v):
-	cols = ", ".join(f"`{c['name']}`" for c in v.get("columns", []))
+	cols = ", ".join(f"`{c['name']}`" + (f" ({c['display']})" if c.get("display") and c["display"] != c["name"] else "")
+					 for c in v.get("columns", []))
 	out = [f"**{v['display']}** (`{v['name']}`) is a table with the columns {cols}."]
 	if v.get("description"):
 		out.append(description(v).replace("<br>", " "))

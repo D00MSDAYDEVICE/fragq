@@ -85,13 +85,15 @@ def build(qc):
 			title += " · 🔁 " + qc.gt("series of {n} games").format(n=bot.series.length(q))
 		if limit := bot.slipgate.limits_text(q):   # Slipgate rating limit
 			title += f" · 🎯 {limit}"
-		players = " · ".join(f"`{get_nick(m)}`" for m in q.queue) or "*" + qc.gt("waiting for players") + "*"
+		players = " · ".join(f"`{get_nick(m)}`" + q.role_suffix(m) for m in q.queue) or "*" + qc.gt("waiting for players") + "*"
 		if bot.series.of(q):
 			title = f"🔒 {q.name} · " + qc.gt("held") + (" · ⭐ ranked" if q.cfg.ranked else "")
 			players = "*" + bot.series.text(q) + "*"
 		elif q.paused:
 			title = f"⏸️ {q.name} · {n}/{size} · " + qc.gt("paused") + (" · ⭐ ranked" if q.cfg.ranked else "")
 		value = f"`{_bar(n, size)}`\n{players}"
+		if q.role_list() and not bot.series.of(q):
+			value += "\n-# " + q.roles_text()
 		embed.add_field(name=title, value=value[:1024], inline=False)
 
 	matches = [m for m in bot.active_matches if m.qc is qc]
@@ -157,7 +159,7 @@ def build(qc):
 def _signature(qc):
 	return (
 		qc.cfg.prefix, qc.paused, qc.cfg.panel_mod_buttons, bot.avatars.signature(qc),
-		tuple((q.id, q.name, q.cfg.size, q.cfg.ranked, q.paused, bot.slipgate.limits_text(q), bot.series.length(q), tuple(m.id for m in q.queue), str(bot.series.of(q)))
+		tuple((q.id, q.name, q.cfg.size, q.cfg.ranked, q.paused, bot.slipgate.limits_text(q), bot.series.length(q), tuple((m.id, q.role_of(m)) for m in q.queue), q.roles_text(), str(bot.series.of(q)))
 			for q in qc.queues),
 		tuple((m.id, m.state, int((time.time() - m.start_time) // 60)) for m in bot.active_matches if m.qc is qc),
 	)
@@ -385,6 +387,65 @@ async def _run(ctx, coro, **kwargs):
 		await ctx.error(str(e), title="RuntimeError")
 		log.error(f"Error processing panel button {coro.__name__} in {ctx.qc.id}: {e}\n{traceback.format_exc()}")
 	await ctx._ack()
+
+
+# ------------------------------------------------------------------ player roles
+
+def role_view(q, member):
+	""" One button per role of the queue (full ones disabled, the member's own highlighted), and No role. """
+	view = View(timeout=None, auto_defer=False)
+	mine = q.role_of(member)
+	for r in q.role_list()[:24]:
+		n, limit = q.role_count(r['name']), q.role_limit(r)
+		view.add_item(Button(
+			style=ButtonStyle.success if r['name'] == mine else ButtonStyle.secondary,
+			label=(r['name'] + f" {n}" + (f"/{limit}" if limit else ""))[:80],
+			emoji=r.get('emoji') or None,
+			custom_id=f"{PREFIX}role:{q.id}:{r['name']}",
+			disabled=q.role_full(r, member),
+		))
+	view.add_item(Button(style=ButtonStyle.primary if mine is None else ButtonStyle.secondary,
+						 label=q.qc.gt("No role"), custom_id=f"{PREFIX}role:{q.id}:"))
+	return view
+
+
+def _role_text(q, member):
+	mine = q.find_role(q.role_of(member))
+	if mine:
+		return q.qc.gt("Your role in **{queue}**: **{role}**. Change it any time while you wait.").format(
+			queue=q.name, role=q.role_label(mine))
+	return q.qc.gt("Pick a role in **{queue}** (optional):").format(queue=q.name)
+
+
+async def offer_roles(ctx, q):
+	""" After joining a queue with roles: the role buttons, privately (a button or /add), or a hint (a typed !add). """
+	interaction = getattr(ctx, "interaction", None)
+	if interaction is None:
+		cmds = " · ".join(f"`{q.qc.cfg.prefix}role {r['name'].lower()}`" for r in q.role_list())
+		await ctx.reply(q.qc.gt("Pick a role in **{queue}**: {commands}").format(queue=q.name, commands=cmds))
+		return
+	kwargs = dict(content=_role_text(q, ctx.author), view=role_view(q, ctx.author), ephemeral=True)
+	if interaction.response.is_done():
+		await interaction.followup.send(**kwargs)
+	else:
+		await interaction.response.send_message(**kwargs)
+
+
+async def _pick_role(ctx, arg):
+	""" A role button: set (or with an empty name, clear) the presser's role, and redraw the buttons. """
+	qid, _, name = arg.partition(":")
+	q = _find_queue(ctx.qc, qid)
+	if not q.is_added(ctx.author):
+		await ctx.interaction.response.edit_message(
+			content=ctx.qc.gt("You are not in **{queue}** any more.").format(queue=q.name), view=None)
+		return
+	try:
+		q.set_role(ctx.author, name or None)
+		text = _role_text(q, ctx.author)
+	except bot.Exc.ValueError as e:
+		text = "⚠️ " + str(e) + "\n" + _role_text(q, ctx.author)
+	await ctx.interaction.response.edit_message(content=text, view=role_view(q, ctx.author))
+	log.info(f"{get_nick(ctx.author)} picked the role {q.role_of(ctx.author) or 'none'} in {q.name}.")
 
 
 # ------------------------------------------------------------------ moderator buttons
@@ -632,8 +693,10 @@ async def on_component(interaction: Interaction) -> bool:
 			await refresh(qc, force=True)
 			return True
 		task = _run(ctx, bot.commands.add, queues=q.name)
+	elif action == "role":
+		task = _run(ctx, _pick_role, arg=arg)
 	elif action == "remove":
-		task = _run(ctx, bot.commands.remove)
+		task = _run(ctx, bot.commands.remove)  # also drops the player out of a check-in
 	elif action == "pause":
 		task = _run(ctx, _toggle_pause)
 	elif action == "pause_pick":

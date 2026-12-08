@@ -32,7 +32,7 @@ class Match:
 		pick_order=None, maps=[], vote_maps=0, map_count=0, check_in_timeout=0,
 		check_in_discard=True, check_in_discard_immediately=True, match_lifetime=3*60*60, start_msg=None, server=None,
 		show_streamers=True, hold_time=0, series_length=1, slipgate_game_type=None, slipgate_balance=False,
-		slipgate_ladder="standard"
+		slipgate_ladder="standard", player_roles={}, role_list=[]
 	)
 
 	class Team(list):
@@ -201,6 +201,48 @@ class Match:
 
 		return random.sample(maps, min(map_count, len(maps)))
 
+	# ---- player roles (the queue's Roles tab), as they were when the match started
+
+	def role_of(self, p):
+		return self.cfg['player_roles'].get(str(p.id))
+
+	def role_tag(self, p):
+		""" ' 🎯' or ' *Sniper*' after a player's name, or ''. """
+		name = self.role_of(p)
+		if not name:
+			return ""
+		role = next((r for r in self.cfg['role_list'] if r['name'] == name), None)
+		return f" {role['emoji']}" if role and role.get('emoji') else f" *{name}*"
+
+	def role_imbalance(self, team):
+		""" How unevenly a candidate first team splits the roles: 0 when every role is split evenly. """
+		if not self.cfg['player_roles']:
+			return 0
+		total, mine = {}, {}
+		for p in self.players:
+			if r := self.role_of(p):
+				total[r] = total.get(r, 0) + 1
+		for p in team:
+			if r := self.role_of(p):
+				mine[r] = mine.get(r, 0) + 1
+		return sum(abs(2 * mine.get(r, 0) - n) for r, n in total.items())
+
+	def deal_by_role(self, players):
+		"""
+		Random teams that split each role evenly: players are grouped by role (no role is a group too), shuffled,
+		and dealt to the two teams in turn, carrying on from the team whose turn it is.
+		"""
+		groups = {}
+		for p in random.sample(players, len(players)):
+			groups.setdefault(self.role_of(p), []).append(p)
+		order = [g for r, g in groups.items() if r] + ([groups[None]] if None in groups else [])
+		teams, turn = ([], []), random.randrange(2)
+		for group in order:
+			for p in group:
+				teams[turn].append(p)
+				turn = 1 - turn
+		return teams
+
 	def sort_players(self, players):
 		""" sort given list of members by captains role and rating """
 		return sorted(
@@ -237,9 +279,9 @@ class Match:
 		elif pick_teams == "matchmaking":
 			team_len = min(self.cfg['team_size'], int(len(self.players)/2))
 			best_rating = sum(self.ratings.values())/2
-			best_team = min(
+			best_team = min(   # roles split as evenly as they can be first, then the closest ratings
 				combinations(self.players, team_len),
-				key=lambda team: abs(sum([self.ratings[m.id] for m in team])-best_rating)
+				key=lambda team: (self.role_imbalance(team), abs(sum([self.ratings[m.id] for m in team])-best_rating))
 			)
 			self.teams[0].set(self.sort_players(
 				best_team[:self.cfg['team_size']]
@@ -253,6 +295,11 @@ class Match:
 			by_id = {p.id: p for p in self.players}
 			for team, ids in zip(self.teams[:2], self.cfg['teams']):
 				team.set([by_id[uid] for uid in ids if uid in by_id])
+			self.teams[2].set([p for p in self.players if p not in [*self.teams[0], *self.teams[1]]])
+		elif pick_teams == "random teams" and self.cfg['player_roles']:
+			first, second = sorted(self.deal_by_role(self.players), key=len)   # the second team gets an odd player
+			self.teams[0].set(first[:self.cfg['team_size']])
+			self.teams[1].set(second[:self.cfg['team_size']])
 			self.teams[2].set([p for p in self.players if p not in [*self.teams[0], *self.teams[1]]])
 		elif pick_teams == "random teams":
 			self.teams[0].set(random.sample(self.players, min(len(self.players)//2, self.cfg['team_size'])))
@@ -315,7 +362,7 @@ class Match:
 			unpicked = list(self.teams[2])
 			self.teams[2].clear()
 			await self.final_message(ctx)
-			await self.queue.revert(ctx, [], unpicked)
+			await self.queue.revert(ctx, [], unpicked, roles=self.cfg['player_roles'])
 		else:
 			await self.final_message(ctx)
 

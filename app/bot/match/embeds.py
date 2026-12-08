@@ -23,16 +23,16 @@ class Embeds:
 	def _ranked_nick(self, p: Member):
 		if self.m.ranked:
 			if self.m.qc.cfg.emoji_ranks:
-				return f'{self.m.rank_str(p)}`{get_nick(p)}`'
-			return f'`{self.m.rank_str(p)}{get_nick(p)}`'
-		return f'`{get_nick(p)}`'
+				return f'{self.m.rank_str(p)}`{get_nick(p)}`' + self.m.role_tag(p)
+			return f'`{self.m.rank_str(p)}{get_nick(p)}`' + self.m.role_tag(p)
+		return f'`{get_nick(p)}`' + self.m.role_tag(p)
 
 	def _ranked_mention(self, p: Member):
 		if self.m.ranked:
 			if self.m.qc.cfg.emoji_ranks:
-				return f'{self.m.rank_str(p)}{p.mention}'
-			return f'`{self.m.rank_str(p)}`{p.mention}'
-		return p.mention
+				return f'{self.m.rank_str(p)}{p.mention}' + self.m.role_tag(p)
+			return f'`{self.m.rank_str(p)}`{p.mention}' + self.m.role_tag(p)
+		return p.mention + self.m.role_tag(p)
 
 	def check_in(self, not_ready):
 		embed = Embed(
@@ -137,9 +137,9 @@ class Embeds:
 			p1, p2 = self.m.teams[0][0], self.m.teams[1][0]
 			players = " \u200b {player1}{rating1}\n \u200b {player2}{rating2}".format(
 				rating1=f" \u200b `〈{self.m.ratings[p1.id]}〉`" if show_ranks else "",
-				player1=f"<@{p1.id}>",
+				player1=f"<@{p1.id}>" + self.m.role_tag(p1),
 				rating2=f" \u200b `〈{self.m.ratings[p2.id]}〉`" if show_ranks else "",
-				player2=f"<@{p2.id}>",
+				player2=f"<@{p2.id}>" + self.m.role_tag(p2),
 			)
 			embed.add_field(name=self.m.gt("Players"), value=players, inline=False)
 		elif len(self.m.teams[0]):  # team vs team
@@ -170,7 +170,7 @@ class Embeds:
 		else:  # just players list
 			embed.add_field(
 				name=self.m.gt("Players"),
-				value=" \u200b " + " \u200b ".join((m.mention for m in self.m.players)),
+				value=" \u200b " + " \u200b ".join((m.mention + self.m.role_tag(m) for m in self.m.players)),
 				inline=False
 			)
 			if len(self.m.captains) and len(self.m.players) > 2:
@@ -227,8 +227,8 @@ class Embeds:
 		if show_ranks:
 			rank = self.m.rank_str(p)
 			rank = rank if self.m.qc.cfg.emoji_ranks else f"`{rank}`"
-			return f"{rank} {p.mention} ​`{self.m.ratings.get(p.id)}`"
-		return p.mention
+			return f"{rank} {p.mention}{self.m.role_tag(p)} ​`{self.m.ratings.get(p.id)}`"
+		return p.mention + self.m.role_tag(p)
 
 	def _team_avg(self, team):
 		return sum(self.m.ratings[p.id] for p in team) // (len(team) or 1)

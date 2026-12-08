@@ -365,10 +365,13 @@ class QueueChannel:
 			),
 			VariableTable(
 				'ranks', display="Rating ranks", section="Leaderboard",
+				description="Ranks shown with players' ratings. A rank's role is given by the bot to players who reach the "
+							"rank and removed when they drop out of it; the bot's own role must be above these roles. You can "
+							"only choose roles up to your own highest Discord role.",
 				variables=[
 					Variables.StrVar("rank", default="〈E〉"),
 					Variables.IntVar("rating", default=1200, description="The rank will be given on this rating or higher."),
-					Variables.RoleVar("role", description="Assign a guild role to the rank owners.")
+					Variables.RoleVar("role", display="Role Granted if Reached", description="Optional: the bot gives this Discord role to players who reach this rank, and takes it away when they leave it.")
 				],
 				default=[
 					dict(rank="〈G〉", rating=0, role=None),

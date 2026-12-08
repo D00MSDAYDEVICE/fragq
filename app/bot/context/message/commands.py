@@ -82,6 +82,11 @@ async def _add(ctx: MessageContext, args: str = None):
 	await bot.commands.add(ctx, queues=args)
 
 
+@message_command('role')
+async def _role(ctx: MessageContext, args: str = None):
+	await bot.commands.role(ctx, role=args)
+
+
 @message_command('remove', 'l')
 async def _remove(ctx: MessageContext, args: str = None):
 	await bot.commands.remove(ctx, queues=args)

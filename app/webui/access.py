@@ -15,6 +15,7 @@ These only cover the web panel; Discord commands keep using the channel's modera
 import json
 import time
 
+from core.cfg_factory import role_limit
 from core.client import dc
 from core.config import cfg
 from core.database import db
@@ -167,6 +168,13 @@ class Access:
 			return set(self.server)
 		sets = [self.on(c) for c in channels]
 		return set.intersection(*sets) if sets else set()
+
+	def allow_role(self):
+		"""
+		Which Discord roles this user may newly choose in settings: none higher than their own highest role
+		(the bot gives some of them out, such as rank and promotion roles). Server admins: any.
+		"""
+		return role_limit(self.guild.get_member(self.uid), self.admin)
 
 	def covers(self, channels, perms):
 		""" Can this user hand out (or take back) `perms` on `channels`? """
